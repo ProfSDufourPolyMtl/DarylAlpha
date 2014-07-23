@@ -264,7 +264,7 @@
      &   elMat, elRHS, err
      &   )
       endif 
-
+      
 ! LE TERME DE DIFFUSION
       call HTDiffusionT
      &  (

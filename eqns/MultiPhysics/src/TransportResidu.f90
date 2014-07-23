@@ -807,7 +807,7 @@
 
 ! INITIALISATION
       ELDOF   = getVarNBELDOF(ED,'', err)
-      UOffset = getVarNBELDOF(ED,'U', err)
+      UOffset = getVarNBELDOF(ED,'U1', err)
       if(id==1)then 
          FOffset = getElVarOffset(ED,'F1',err)
          

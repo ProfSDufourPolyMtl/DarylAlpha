@@ -1723,6 +1723,14 @@
       do i = 1, MAXELVAR
          ED%NBELDOF = ED%NBELDOF + ED%Var(i)%NBELDOF
       enddo
+      
+! ALLOCATIONS ET INITIALISATION
+      allocate(ED%elCoord(3,ED%ElNbNode), stat=err)
+      if(err /= 0)then 
+         err = MEMORY_ERR()
+         call WriteErrMessage(err,'HeatLagrange')
+         return
+      endif
 
 ! COORDONNEES DES SOMMETS
       ED%elCoord      = 0.0d0
@@ -1865,6 +1873,13 @@
          return
       end select
       
+
+! LE NOMBRE DE DEGRE DE LIBERTES TOLAL ET POUR CHAQUE VARIABLE(S)
+      ED%NBELDOF = 0
+      do i = 1, MAXELVAR
+         ED%NBELDOF = ED%NBELDOF + ED%Var(i)%NBELDOF
+      enddo
+      
 ! ALLOCATIONS ET INITIALISATION
       allocate(ED%elCoord(3,ED%ElNbNode + ED%ElNbDNode), stat=err)
       if(err /= 0)then 
@@ -1872,12 +1887,6 @@
          call WriteErrMessage(err,'TransportLagrange')
          return
       endif 
-
-! LE NOMBRE DE DEGRE DE LIBERTES TOLAL ET POUR CHAQUE VARIABLE(S)
-      ED%NBELDOF = 0
-      do i = 1, MAXELVAR
-         ED%NBELDOF = ED%NBELDOF + ED%Var(i)%NBELDOF
-      enddo
       
 ! COORDONNEES DES SOMMETS
       ED%elCoord      = 0.0d0

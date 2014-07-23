@@ -733,6 +733,8 @@
          call WriteErrMessage(err, from, message)
          return
       endif
+      FD%nuTurbk  = 0.0d0
+      FD%DnuTurbk = 0.0d0
             
 ! TERMES DE FORCES (SOURCES) 
       idum = MAX(SD%nbFluid - 1, 1)
@@ -888,7 +890,7 @@
       endif     
 
 ! PROPRIETES PHYSIQUES
-      idum = SD%nbFluid + 1
+      idum = SD%nbFluid
       if(err==0) allocate(HT%cvk(MAXQUAD,idum), stat=err)
       if(err==0) allocate(HT%ckk(MAXQUAD,idum), stat=err)    
 
@@ -901,6 +903,8 @@
          call WriteErrMessage(err, from, message)
          return
       endif
+      HT%aTurbk  = 0.0d0
+      HT%DaTurbk = 0.0d0
       
 ! TERMES DE FORCES (SOURCES)  
       allocate(HT%ExtForcek(MAXQUAD), stat=err)
@@ -1343,7 +1347,7 @@
 ! INITIALISATION 
       call SharedInitialize
      &  (
-     &  MP%SD, ED, MD, PD, TD, VD, QD, TSD, Stokes, Transport, Heat, 
+     &  MP%SD, ED, MD, PD, TD, VD, QD, TSD, Stokes, Heat, Transport, 
      &  Maxwell, Unsteady, Turbulence, TurbViscMod, TurbViscCS, 
      &  TurbViscDelta, nbFluid, Adim, OptVar, PrecDeg, ProjDim, err
      &  )
@@ -2852,7 +2856,7 @@
 ! INTERPOLATION DE DIVGAMMA
          call VectInterpBkNIdivGamma(FD%UNI, FD%U, FD%DivGammaUk,err)
          
-      elseif(SD%Heat .or. SD%Transport)then 
+      elseif((SD%Heat .and. HT%Convection) .or. SD%Transport)then
 ! ON DEMANDE LA VITESSE DE L'UTILISATEUR
          call UserDefVar
      &        (
@@ -2880,6 +2884,7 @@
 ! TRANSFORMATION DES INTERPOLANTS
          call evalBkNIGrad(HT%TNI, SD%Bk, err)
          call evalBkNIHes(HT%TNI, SD%Bk, err)
+         
          call getNI(HT%TNI, HT%PhiT, err)
          call getBkNIGrad(HT%TNI, HT%BkGradPhiT, err)
          call getBKNIHes(HT%TNI, HT%BkHesPhiT, err)
@@ -2904,14 +2909,14 @@
 
 ! INTERPOLATION DU LAPLACIEN 
          call InterpBkNIdivGrad(HT%TNI,HT%T,HT%DivGradTk,err)
-
       endif
 
 !----------------------------------------------------------------------!
 !                       LA PSEUDO-CONCENTRATION
-      if(SD%nbFluid > 1)then
+!       if(SD%nbFluid > 1)then
+      if(getVarDOF(SD%ED,'F1',err)>0)then
 ! LES COEFFICIENTS
-         do i = 1, SD%nbFluid - 1
+         do i = 1, MAX(SD%nbFluid - 1,1)
             var = 'F1'
             if(i == 2) var = 'F2'
 

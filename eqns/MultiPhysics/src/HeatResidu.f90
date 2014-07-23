@@ -107,7 +107,7 @@
 !======================================================================!
       subroutine HTMassT
      &  (
-     &  RW, ED, dTdt, PhiT, nbPhiT, FDrhok, FDCvk, Cj, A, nbQuad, 
+     &  RW, ED, dTdt, PhiT, nbPhiT, FDrhok, HTCvk, Cj, A, nbQuad, 
      &  weight, jac, buildMat, diff, elMat, elRHS, err
      &  )
       implicit none 
@@ -118,7 +118,7 @@
       double precision, dimension(:,:), intent(in)    :: PhiT
       integer, intent(in)                             :: nbPhiT
       double precision, dimension(:), intent(in)      :: FDrhok
-      double precision, dimension(:), intent(in)      :: FDCvk
+      double precision, dimension(:), intent(in)      :: HTCvk
       double precision, intent(in)                    :: Cj
       double precision, intent(in)                    :: A
       integer, intent(in)                             :: nbQuad
@@ -148,7 +148,7 @@
          do k = 1, nbQuad
             RW%RESIDU(1:nbPhiT) =
      &      RW%RESIDU(1:nbPhiT) +
-     &      FDrhok(k)*FDCvk(k)*PhiT(n,k)*weight(k)*PhiT(1:nbPhiT,k)
+     &      FDrhok(k)*HTCvk(k)*PhiT(n,k)*weight(k)*PhiT(1:nbPhiT,k)
          enddo 
          RW%RESIDU(1:nbPhiT)=RW%RESIDU(1:nbPhiT)*ABS(jac)*A
 
@@ -179,7 +179,7 @@
       subroutine HTConvectionT
      &  (
      &  RW, ED, PhiU, nbPhiU, Uk, T, PhiT, GradPhiT, nbPhiT, GradTk, 
-     &  FDrhok, FDCvk, A, nbQuad, weight, jac, buildMat, diff, elMat, 
+     &  FDrhok, HTCvk, A, nbQuad, weight, jac, buildMat, diff, elMat, 
      &  elRHS, err
      &  )
       implicit none 
@@ -195,7 +195,7 @@
       integer, intent(in)                             :: nbPhiT
       double precision, dimension(:,:), intent(in)    :: GradTk
       double precision, dimension(:), intent(in)      :: FDrhok
-      double precision, dimension(:), intent(in)      :: FDCvk
+      double precision, dimension(:), intent(in)      :: HTCvk
       double precision, intent(in)                    :: A
       integer, intent(in)                             :: nbQuad
       double precision, dimension(:), intent(in)      :: weight
@@ -228,7 +228,7 @@
      &      (Uk(1,k)*GradPhiT(n,1,k) + 
      &       Uk(2,k)*GradPhiT(n,2,k) +
      &       Uk(3,k)*GradPhiT(n,3,k)
-     &      )*weight(k)*FDrhok(k)*FDCvk(k)*PhiT(1:nbPhiT,k)
+     &      )*weight(k)*FDrhok(k)*HTCvk(k)*PhiT(1:nbPhiT,k)
          enddo
          RW%RESIDU(1:nbPhiT)=RW%RESIDU(1:nbPhiT)*ABS(jac)*A
 
@@ -251,7 +251,7 @@
 ! TERME ADDITIONNE POUR LA DERIVEE DE GATEAUX
       call HTDConvectionT
      &  (
-     &  RW, ED, PhiU, nbPhiU, PhiT, nbPhiT, GradTk, FDrhok, FDCvk, A, 
+     &  RW, ED, PhiU, nbPhiU, PhiT, nbPhiT, GradTk, FDrhok, HTCvk, A, 
      &  nbQuad, weight, jac, buildMat, diff, elMat, err
      &  )
 
@@ -263,7 +263,7 @@
 !======================================================================!
       subroutine HTDConvectionT
      &  (
-     &  RW, ED, PhiU, nbPhiU, PhiT, nbPhiT, GradTk, FDrhok, FDCvk, A, 
+     &  RW, ED, PhiU, nbPhiU, PhiT, nbPhiT, GradTk, FDrhok, HTCvk, A, 
      &  nbQuad, weight, jac, buildMat, diff, elMat, err
      &  )
       implicit none 
@@ -276,7 +276,7 @@
       integer, intent(in)                             :: nbPhiT
       double precision, dimension(:,:), intent(in)    :: GradTk
       double precision, dimension(:), intent(in)      :: FDrhok
-      double precision, dimension(:), intent(in)      :: FDCvk
+      double precision, dimension(:), intent(in)      :: HTCvk
       double precision, intent(in)                    :: A
       integer, intent(in)                             :: nbQuad
       double precision, dimension(:), intent(in)      :: weight
@@ -321,7 +321,7 @@
                RW%VRESIDU(1:nbPhiT,i) = 
      &         RW%VRESIDU(1:nbPhiT,i) +
      &         GradTk(i,k)*PhiU(n,k)*
-     &         weight(k)*PhiT(1:nbPhiT,k)*FDrhok(k)*FDCvk(k)
+     &         weight(k)*PhiT(1:nbPhiT,k)*FDrhok(k)*HTCvk(k)
             enddo
          enddo
          RW%VRESIDU(1:nbPhiT,1:3) = 
@@ -344,8 +344,8 @@
 !======================================================================!
       subroutine HTDiffusionT
      &  (
-     &  RW, ED, nbPhiU, T, GradPhiT, nbPhiT, GradTk, FDrhok, FDCvk, 
-     &  FDCkk, FDaTk, dFDaTk, A1, A2, nbQuad, weight, jac, buildMat, 
+     &  RW, ED, nbPhiU, T, GradPhiT, nbPhiT, GradTk, FDrhok, HTCvk, 
+     &  HTCkk, HTaTk, dHTaTk, A1, A2, nbQuad, weight, jac, buildMat, 
      &  diff, elMat, elRHS, err
      &  )
       implicit none 
@@ -358,10 +358,10 @@
       integer, intent(in)                             :: nbPhiT
       double precision, dimension(:,:), intent(in)    :: GradTk
       double precision, dimension(:), intent(in)      :: FDrhok
-      double precision, dimension(:), intent(in)      :: FDCvk
-      double precision, dimension(:), intent(in)      :: FDCkk
-      double precision, dimension(:), intent(in)      :: FDaTk
-      double precision, dimension(:,:), intent(in)    :: dFDaTk
+      double precision, dimension(:), intent(in)      :: HTCvk
+      double precision, dimension(:), intent(in)      :: HTCkk
+      double precision, dimension(:), intent(in)      :: HTaTk
+      double precision, dimension(:,:), intent(in)    :: dHTaTk
       double precision, intent(in)                    :: A1
       double precision, intent(in)                    :: A2
       integer, intent(in)                             :: nbQuad
@@ -395,7 +395,7 @@
      &      (GradPhiT(n,1,k)*GradPhiT(1:nbPhiT,1,k) + 
      &       GradPhiT(n,2,k)*GradPhiT(1:nbPhiT,2,k) +
      &       GradPhiT(n,3,k)*GradPhiT(1:nbPhiT,3,k)
-     &      )*weight(k)*(A1*FDCkk(k)+A2*FDrhok(k)*FDCvk(k)*FDaTk(k))
+     &      )*weight(k)*(A1*HTCkk(k)+A2*FDrhok(k)*HTCvk(k)*HTaTk(k))
          enddo
          RW%RESIDU(1:nbPhiT)=RW%RESIDU(1:nbPhiT)*ABS(jac)
 
@@ -418,7 +418,7 @@
 ! TERME LINEAIRE, PAS DE TERME SUPPLEMENTAIRE POUR LA DERIVEE DE GATEAUX
       call HTDDiffusionT
      &  (
-     &  RW, ED, nbPhiU, GradPhiT, nbPhiT, GradTk, FDrhok, FDCvk, dFDaTk, 
+     &  RW, ED, nbPhiU, GradPhiT, nbPhiT, GradTk, FDrhok, HTCvk, dHTaTk, 
      &  A2, nbQuad, weight, jac, buildMat, diff, elMat, err
      &  )
       err = OK()
@@ -429,7 +429,7 @@
 !======================================================================!
       subroutine HTDDiffusionT
      &  (
-     &  RW, ED, nbPhiU, GradPhiT, nbPhiT, GradTk, FDrhok, FDCvk, dFDaTk, 
+     &  RW, ED, nbPhiU, GradPhiT, nbPhiT, GradTk, FDrhok, HTCvk, dHTaTk, 
      &  A2, nbQuad, weight, jac, buildMat, diff, elMat,err
      &  )
       implicit none 
@@ -441,8 +441,8 @@
       integer, intent(in)                             :: nbPhiT
       double precision, dimension(:,:), intent(in)    :: GradTk
       double precision, dimension(:), intent(in)      :: FDrhok
-      double precision, dimension(:), intent(in)      :: FDCvk
-      double precision, dimension(:,:), intent(in)    :: dFDaTk
+      double precision, dimension(:), intent(in)      :: HTCvk
+      double precision, dimension(:,:), intent(in)    :: dHTaTk
       double precision, intent(in)                    :: A2
       integer, intent(in)                             :: nbQuad
       double precision, dimension(:), intent(in)      :: weight
@@ -470,11 +470,11 @@
 ! INITIALISATION
       TOffset = getElVarOffset(ED,'T',err)
 
-! VERIFICATION DE dFDaTk
+! VERIFICATION DE dHTaTk
       norm1 = 0.0d0
       do n = 1, 3*nbPhiU
          do k = 1, nbQuad
-            norm1 = norm1 + ABS(dFDaTk(n,k))
+            norm1 = norm1 + ABS(dHTaTk(n,k))
          enddo 
       enddo 
 
@@ -494,7 +494,7 @@
      &      (GradTk(1,k)*GradPhiT(1:nbPhiT,1,k) + 
      &       GradTk(2,k)*GradPhiT(1:nbPhiT,2,k) +
      &       GradTk(3,k)*GradPhiT(1:nbPhiT,3,k)
-     &      )*weight(k)*A2*FDrhok(k)*FDCvk(k)*dFDaTk(n,k)
+     &      )*weight(k)*A2*FDrhok(k)*HTCvk(k)*dHTaTk(n,k)
          enddo
          RW%RESIDU(1:nbPhiT)=RW%RESIDU(1:nbPhiT)*ABS(jac)
 

@@ -66,6 +66,12 @@ def DarylTestMain():
 	NSProblem  = ['poisplan', 'poisplan_debit']
 	NSEquation = ['problem'  , 'problem']
 	
+	HTProblem  = ['heat']
+	HTEquation = ['problem']
+	
+	TRProblem  = ['transport']
+	TREquation = ['problem']
+	
 	MXProblem  = ['ampere' , 'ampere_current']
 	MXEquation = ['problem', 'problem'   ]
 	
@@ -74,6 +80,12 @@ def DarylTestMain():
 	
 	problem  = problem  + NSProblem
 	equation = equation + NSEquation
+	
+	problem  = problem  + HTProblem
+	equation = equation + HTEquation
+	
+	problem  = problem  + TRProblem
+	equation = equation + TREquation
 	
 	problem  = problem  + MXProblem
 	equation = equation + MXEquation
