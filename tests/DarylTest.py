@@ -64,7 +64,7 @@ def DarylTestMain():
 
 	#os.remove('compare.res')
 	NSProblem     = ['poisplan', 'poisplan_debit']
-	NSEquation    = ['problem'  , 'problem']
+	NSEquation    = ['problem' , 'problem']
 	
 	HTProblem     = ['heat']
 	HTEquation    = ['problem']
@@ -75,8 +75,8 @@ def DarylTestMain():
 	MXProblem     = ['ampere' , 'ampere_current']
 	MXEquation    = ['problem', 'problem'   ]
 	
-	MixedProblem  = ['pois2fluids', 'pois3fluids']
-	MixedEquation = ['problem',     'problem']
+	MixedProblem  = ['pois2fluids', 'pois3fluids', 'poisplan_heat']
+	MixedEquation = ['problem'    , 'problem'    , 'problem']
 	
 	problem  = []
 	equation = []
