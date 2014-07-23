@@ -26,3 +26,7 @@ Problem test : pois2fluids
 La distance entre les iter_00 est 0.0.
 La distance entre les iter_01 est 0.0.
 
+Problem test : pois3fluids
+La distance entre les iter_00 est 0.0.
+La distance entre les iter_01 est 0.0.
+

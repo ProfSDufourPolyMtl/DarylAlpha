@@ -75,8 +75,8 @@ def DarylTestMain():
 	MXProblem     = ['ampere' , 'ampere_current']
 	MXEquation    = ['problem', 'problem'   ]
 	
-	MixedProblem  = ['pois2fluids']
-	MixedEquation = ['problem']
+	MixedProblem  = ['pois2fluids', 'pois3fluids']
+	MixedEquation = ['problem',     'problem']
 	
 	problem  = []
 	equation = []
