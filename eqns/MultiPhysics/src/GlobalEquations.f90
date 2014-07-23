@@ -3500,10 +3500,6 @@
      &   buildMat, diff, err
      &   )
      
-!       write(*,*) maxval(abs(MP%SD%elRHS(1:ELDOF)))
-!       write(*,*) maxval(abs(MP%SD%elMat(1:ELDOF,1:ELDOF)))
-!       write(*,*)
-     
 ! ON ASSEMBLE LE TOUT
 ! ASSEMBLAGE POUR LES METHODES PROJETEES
          if(buildMat .and. pkrylov) then
