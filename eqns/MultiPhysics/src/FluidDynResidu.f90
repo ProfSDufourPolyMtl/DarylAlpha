@@ -1647,7 +1647,7 @@
          LINDEX = UOffset + 3*nbPhiU
          CINDEX = HOffset + n
          elMat(FINDEX:LINDEX, CINDEX) = elMat(FINDEX:LINDEX, CINDEX) 
-     &                                + RW%RESIDU(1:3*nbPhiU)
+     &                               + RW%RESIDU(1:3*nbPhiU)
       enddo
          
       err = OK()

@@ -33,9 +33,9 @@
 !======================================================================!
       double precision, parameter, private      :: DIVTOL      = 1.0d20
       integer, parameter, private               :: CONVERGENCE = 100
-      integer, parameter, private               :: DIVERGENCE  = 101
+      integer, parameter, private               :: DIVERGENCE  = 100
       integer, parameter, private               :: GOON        = 102
-      integer, parameter, private               :: STATIONARY  = 103
+      integer, parameter, private               :: STATIONARY  = 100
       integer, parameter, private               :: DGDIM       = 128
 
 !======================================================================!
@@ -123,15 +123,15 @@
 !======================================================================!
 ! LISTE DES FONCTIONS PRIVEES                                          !
 !======================================================================!
-!       private                                   :: NLSAssembly
-!       private                                   :: StatusOfConvergence
-!       private                                   :: NLSNonLinearSolve
-!       private                                   :: NLSSolveUnsteady
-!       private                                   :: NLSSolutionInitialize
-!       private                                   :: NLSSolutionUpdate
-!       private                                   :: NLSTimeStepInitialize
-!       private                                   :: NLSTimeStepUpdate
-!       private                                   :: NLSWriteSolution
+      private                                   :: NLSAssembly
+      private                                   :: StatusOfConvergence
+      private                                   :: NLSNonLinearSolve
+      private                                   :: NLSSolveUnsteady
+      private                                   :: NLSSolutionInitialize
+      private                                   :: NLSSolutionUpdate
+      private                                   :: NLSTimeStepInitialize
+      private                                   :: NLSTimeStepUpdate
+      private                                   :: NLSWriteSolution
 
       contains
       
@@ -829,7 +829,8 @@
       double precision                          :: SolTol
       
 ! EVALUATION DES TOLERENCES
-      ResTol = NLS%ResTol*(Res0NRMP + 1.0d0)
+      ResTol = NLS%ResTol
+!       *(Res0NRMP + 1.0d0)
       SolTol = NLS%SolTol*(SNRMP  + 1.0d0)
 
 ! VERIFICATION DE L'ETAT DE CONVERGENCE

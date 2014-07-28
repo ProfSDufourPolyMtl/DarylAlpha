@@ -103,6 +103,7 @@
       double precision, dimension(:), pointer   :: LS          => NULL()
       double precision, dimension(:), pointer   :: RS          => NULL()
       double precision                          :: nrminf      =  0.0d0
+      double precision                          :: tol
 
 ! HERE WE GO!
       select case(trim(solver))
@@ -142,8 +143,16 @@
          call DXDIVY(ARowDim,b,LS)
          
          nrminf = DNRMINF(ARowDim,b)
-         if(nrminf < 1.0d0) nrminf = 1.0d0
-         call DSCAL(ARowDim, 1.0d0/nrminf, b, 1)
+         tol    = 0.5d0*epsilon(1.0d0)
+      
+         if(nrminf <= tol)then 
+            nrminf = 1.0d0
+         else
+            call DSCAL(ARowDim, 1.0d0/nrminf, b, 1)
+            do i = 1, ARowDim
+               if(abs(b(i))<=tol) b(i) = 0.0d0
+            enddo
+         endif
          
 ! APPEL DU SOLVEUR
          call PardisoSolve(ARowDim, AVal, ARow, ACol, x, b, err)
@@ -198,8 +207,16 @@
          call DXDIVY(AColDim,b,LS) 
          
          nrminf = DNRMINF(AColDim,b)
-         if(nrminf < 1.0d0) nrminf = 1.0d0
-         call DSCAL(AColDim, 1.0d0/nrminf, b, 1)
+         tol    = 0.5d0*epsilon(1.0d0)
+      
+         if(nrminf <= tol)then 
+            nrminf = 1.0d0
+         else
+            call DSCAL(AColDim, 1.0d0/nrminf, b, 1)
+            do i = 1, AColDim
+               if(abs(b(i))<=tol) b(i) = 0.0d0
+            enddo
+         endif
 
 ! PASSAGE A L'INDEXATION C
          call shiftMatBase(A,-1)
@@ -550,6 +567,7 @@
       double precision, dimension(:), pointer   :: LS          => NULL()
       double precision, dimension(:), pointer   :: RS          => NULL()
       double precision                          :: nrminf      =  0.0d0
+      double precision                          :: tol 
 
 ! HERE WE GO!
 ! CONVERTION LA MATRICE AU BON FORMAT (**CONVERTION DESTRUCTIVE**)
@@ -586,8 +604,17 @@
       call DXDIVY(ARowDim,b,LS)
       
       nrminf = DNRMINF(ARowDim,b)
-      if(nrminf < 1.0d0) nrminf = 1.0d0
-      call DSCAL(ARowDim, 1.0d0/nrminf, b, 1)
+      tol = 0.5d0*epsilon(1.0d0)
+      
+      if(nrminf <= tol)then 
+         nrminf = 1.0d0
+      else
+         call DSCAL(ARowDim, 1.0d0/nrminf, b, 1)
+         do i = 1, ARowDim
+            if(abs(b(i))<=tol) b(i) = 0.0d0
+         enddo
+      endif
+      
 
 ! INITIALISATION DES METHODES ITERATIVES ET DES PRECONDITIONNEURS
       call IterMethInitialize

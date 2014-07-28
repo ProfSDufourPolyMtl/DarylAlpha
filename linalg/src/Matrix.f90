@@ -332,13 +332,13 @@
 ! VERIFICATION DE LA VALIDITE DES INDICES
       if((rowInd <= 0) .or. (colInd <= 0))then
          err = DOMAIN_ERR()
-         call WriteErrMessage(err, 'addCCSMat')
+         call WriteErrMessage(err, 'addCCSMat','i ou j <=0')
          return
       endif 
 
       if((rowInd > M%rowDim) .or. (colInd > M%colDim))then
          err = RANGE_ERR()
-         call WriteErrMessage(err, 'addCCSMat')
+         call WriteErrMessage(err, 'addCCSMat','i ou j > dim')
          return
       endif 
 
@@ -402,13 +402,13 @@
 ! VERIFICATION DE LA VALIDITE DES INDICES
       if((rowInd <= 0) .or. (colInd <= 0))then
          err = DOMAIN_ERR()
-         call WriteErrMessage(err, 'addCRSMat')
+         call WriteErrMessage(err, 'addCRSMat','i ou j <=0')
          return
       endif 
 
       if((rowInd > M%rowDim) .or. (colInd > M%colDim))then
          err = RANGE_ERR()
-         call WriteErrMessage(err, 'addCRSMat')
+         call WriteErrMessage(err, 'addCRSMat','i ou j > dim')
          return
       endif 
 
@@ -474,13 +474,13 @@
 ! VERIFICATION DE LA VALIDITE DES INDICES
       if((rowInd <= 0) .or. (colInd <= 0))then
          err = DOMAIN_ERR()
-         call WriteErrMessage(err, 'addZD11Mat')
+         call WriteErrMessage(err, 'addZD11Mat','i ou j <=0')
          return
       endif 
 
       if((rowInd > M%rowDim) .or. (colInd > M%colDim))then
          err = RANGE_ERR()
-         call WriteErrMessage(err, 'addZD11Mat')
+         call WriteErrMessage(err, 'addZD11Mat','i ou j > dim')
          return
       endif 
 
@@ -544,13 +544,13 @@
 ! VERIFICATION DE LA VALIDITE DES INDICES
       if((rowInd <= 0) .or. (colInd <= 0))then
          err = DOMAIN_ERR()
-         call WriteErrMessage(err, 'addDCCSMat')
+         call WriteErrMessage(err, 'addDCCSMat','i ou j <=0')
          return
       endif 
 
       if((rowInd > M%rowDim) .or. (colInd > M%colDim))then
          err = RANGE_ERR()
-         call WriteErrMessage(err, 'addDCCSMat')
+         call WriteErrMessage(err, 'addDCCSMat','i ou j > dim')
          return
       endif 
 
@@ -703,13 +703,13 @@
          write(IOS_STDOUT,'(i0)') colInd
          write(IOS_STDOUT,'(i0)') rowInd
          err = DOMAIN_ERR()
-         call WriteErrMessage(err, 'addDCRSMat1')
+         call WriteErrMessage(err, 'addDCRSMat','i ou j <=0')
          return
       endif 
 
       if((colInd > M%colDim) .or. (rowInd > M%rowDim))then
          err = RANGE_ERR()
-         call WriteErrMessage(err, 'addDCRSMat')
+         call WriteErrMessage(err, 'addDCRSMat','i ou j > dim')
          return
       endif 
 

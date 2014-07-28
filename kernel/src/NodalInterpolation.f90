@@ -90,7 +90,7 @@
          getNbPhi = 10              
       
       case('P2LAGRDG')
-	 getNbPhi = 10
+         getNbPhi = 10
 	 
       case('P1BULLE')
          getNbPhi = 5

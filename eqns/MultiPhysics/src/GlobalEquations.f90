@@ -513,15 +513,6 @@
          endif
       enddo 
       
-!       do i = 1, PD%nbFluid
-!          do j = 1, PD%nbDomain
-!             write(*,*) PD%FD_MU(i,j)%PQType
-!             write(*,*) PD%FD_MU(i,j)%PQParam(1:5)
-!             write(*,*) 
-!          enddo
-!       enddo
-!       stop
-      
       deallocate(tocheck)
       nullify(tocheck)
       
@@ -2760,7 +2751,7 @@
       character(len=2)                          :: var
       integer                                   :: elTag
 
-! PREPARATION DES DONNEES DE NSE POUR LES CALCULS SUR LE E-IEME ELEMENT
+! PREPARATION DES DONNEES DE  POUR LES CALCULS SUR LE E-IEME ELEMENT
 
 ! LBND = LOWER BOUND (LBOUND EST UN MOT RESERVE PAR LE LANGAGE) 
 ! UBND = UPPER BOUND (UBOUND EST UN MOT RESERVE PAR LE LANGAGE)
@@ -2972,7 +2963,7 @@
 
 ! NORMALISATION DE F AFIN D'EVITER DES PROPRIETES NON-PHYSIQUE.
 ! E.G. : DENSITE ET/OU VISCOSITE NEGATIVE
-!          call PseudoConcNormalize(NSE%nbQuad3D, NSE%Fk)
+!          call PseudoConcNormalize(%nbQuad3D, %Fk)
          enddo 
       endif
 
@@ -3766,26 +3757,26 @@ CONTRAITES DE COURRANTS
 !          call DLLTFACTORIZE(4,ProjMat,err)
 !          
 ! ! RECUPERATION DE DONNEES         
-!          elNbVert  = getElNbVert(NSE%ED,err)
-!          nbElement = getMeshNbElement(NSE%MD, err)
+!          elNbVert  = getElNbVert(%ED,err)
+!          nbElement = getMeshNbElement(%MD, err)
 ! 
 ! ! BOUCLE SUR LES /L/MENTS
 !          do e = 1, nbElement
 ! ! ON VA CHERCHER LA NUMEROTATION LOCALE
-!             call getMeshElNumbr(NSE%MD,e,NSE%elNumbr, err)
-!             call getMeshElVertex(NSE%MD,e,NSE%elVert,err)
-!             call getMeshElVertInd(NSE%MD,e,NSE%elVertInd,err)  
+!             call getMeshElNumbr(%MD,e,%elNumbr, err)
+!             call getMeshElVertex(%MD,e,%elVert,err)
+!             call getMeshElVertInd(%MD,e,%elVertInd,err)  
 ! 
 ! ! LA MATRICE DE TRANSFORMATION DES DERIVEES
-!             call BkMat(NSE%elVert, NSE%Bk, jac, err)
+!             call BkMat(%elVert, %Bk, jac, err)
 !             
 ! ! RECUPERATION DU MATERIAUX
-!             ElTag = getMeshElTag(MXE%MD, e, err)
+!             ElTag = getMeshElTag(%MD, e, err)
 ! 
 ! 
 ! !----------------------------------------------------------------------!
 ! !                       LE CHAMP DE VITESSE
-!             if(getVarDOF(NSE%ED, 'U1', err) > 0)then
+!             if(getVarDOF(%ED, 'U1', err) > 0)then
 ! ! LES COEFFICIENTS 
 !                i = 1
 !                j = FD%nbPhiU
@@ -3800,52 +3791,52 @@ CONTRAITES DE COURRANTS
 !                call getElVarCoef(SD%ED,'U3',SD%elNumbr,SOL,FD%U(i:j),err)
 ! 
 ! ! TRANSFORMATION DES DERIVEES 
-!                call evalBkNIGrad(NSE%UNI, NSE%Bk, err)
-!                call getBkNIGrad(NSE%UNI, NSE%BkGradPhiU, err)
+!                call evalBkNIGrad(%UNI, %Bk, err)
+!                call getBkNIGrad(%UNI, %BkGradPhiU, err)
 ! 
 ! ! INTERPOLATION DE GRADU EN TOUT POINT DE Quad
 !                call VectInterpNIGrad
 !      &         (
-!      &         NSE%UNI, NSE%U, NSE%GradUk, err
+!      &         %UNI, %U, %GradUk, err
 !      &         )
 ! 
 ! ! INTERPOLATION DE GAMMAU EN TOUT POINT DE Quad
 !                call VectInterpNIGamma
 !      &         (
-!      &         NSE%UNI, NSE%U, NSE%GammaUk,err
+!      &         %UNI, %U, %GammaUk,err
 !      &         )
 ! 
 ! ! INTERPOLATION DE OMEGA EN TOUT POINT DE Quad
 !                call VectInterpNIOmega
 !      &         (
-!      &         NSE%UNI, NSE%U, NSE%OmegaUk, err
+!      &         %UNI, %U, %OmegaUk, err
 !      &         )
 !             endif
 !             
 ! !----------------------------------------------------------------------!
 ! !                       LE CHAMP MAGNETIQUE (VECTORIEL)
-!             if(getVarDOF(MXE%ED, 'H', err) > 0)then      
+!             if(getVarDOF(%ED, 'H', err) > 0)then      
 ! ! L'ORIENTATION DES ARRETES
-!                MXE%elEdgeSign(1:MXE%elNbEdge) = 
-!      &         EdgeVectSign(MXE%ED,MXE%elVertInd)
+!                %elEdgeSign(1:%elNbEdge) = 
+!      &         EdgeVectSign(%ED,%elVertInd)
 !      
 ! ! LES COEFFICIENTS 
-!                call getElVarCoef(MXE%ED,'H',MXE%elNumbr,SOL,MXE%H,err)
+!                call getElVarCoef(%ED,'H',%elNumbr,SOL,%H,err)
 ! 
 ! ! TRANSFORMATION DES INTERPOLANTS
-!                call evalBkVI(MXE%HVI, MXE%Bk, MXE%elEdgeSign, err)
-!                call evalBkVICurl(MXE%HVI, MXE%Bk, MXE%elEdgeSign, err)
+!                call evalBkVI(%HVI, %Bk, %elEdgeSign, err)
+!                call evalBkVICurl(%HVI, %Bk, %elEdgeSign, err)
 ! 
-! !                call getBkVI(MXE%HVI, MXE%BkPsiH, err)
-! !                call getBkVICurl(MXE%HVI, MXE%BkCurlPsiH, err)
+! !                call getBkVI(%HVI, %BkPsiH, err)
+! !                call getBkVICurl(%HVI, %BkCurlPsiH, err)
 ! 
-!                MXE%nbPsiH = getNbVI(MXE%HVI)
+!                %nbPsiH = getNbVI(%HVI)
 ! 
 ! ! INTERPOLATION DE h EN TOUT POINT DE Quad
-!                call InterpBkVI(MXE%HVI, MXE%H, MXE%Hk, err)
+!                call InterpBkVI(%HVI, %H, %Hk, err)
 ! 
 ! ! INTERPOLATION DE CURLH EN TOUT POINT DE Quad
-!                call InterpBkVICurl(MXE%HVI,MXE%H,MXE%CurlHk,err)
+!                call InterpBkVICurl(%HVI,%H,%CurlHk,err)
 !             endif
 ! !----------------------------------------------------------------------!
 ! !                       LA PSEUDO-CONCENTRATION
@@ -3858,7 +3849,7 @@ CONTRAITES DE COURRANTS
 !                   
 !                   call getElVarCoef
 !      &            (
-!      &            NSE%ED,var,NSE%elNumbr,NSE%SOLSTAR,NSE%Fhat,err
+!      &            %ED,var,%elNumbr,%SOLSTAR,%Fhat,err
 !      &            )
 ! 
 ! ! INTERPOLATION DE LA PSEUDO CONCENTRATION
@@ -3870,7 +3861,7 @@ CONTRAITES DE COURRANTS
 ! ! PROJECTION ET ECRITURE DES VARIABLES OPTIONNELLES
 ! ! LA VISCOSITE
 !             idum = SD%nbFluid - 1
-!             if(NSE%OptVar(1))then 
+!             if(%OptVar(1))then 
 ! ! MULTIFLUIDE 
 !                do i = 1, SD%nbFluid
 !                   call Viscosity
@@ -3885,9 +3876,9 @@ CONTRAITES DE COURRANTS
 !             
 ! ! INTEGRATION
 !                RHS = 0.0d0
-!                do k = 1,NSE%nbQuad3D
+!                do k = 1,%nbQuad3D
 !                   RHS(1:4) = RHS(1:4) 
-!      &                     + NSE%muk(k,1)*Psi(1:4,k)*NSE%Weight3D(k)
+!      &                     + %muk(k,1)*Psi(1:4,k)*%Weight3D(k)
 !                enddo
 !             
 ! ! PROJECTION            
@@ -3905,7 +3896,7 @@ CONTRAITES DE COURRANTS
 !             endif 
 !             
 ! ! LA DENSITE            
-!             if(NSE%OptVar(2))then 
+!             if(%OptVar(2))then 
 ! ! MULTIFLUIDE 
 !                do i = 1, SD%nbFluid
 !                   call Density
@@ -3920,9 +3911,9 @@ CONTRAITES DE COURRANTS
 !             
 ! ! INTEGRATION
 !                RHS = 0.0d0
-!                do k = 1,NSE%nbQuad3D
+!                do k = 1,%nbQuad3D
 !                   RHS(1:4) = RHS(1:4) 
-!      &                     + NSE%rhok(k,1)*Psi(1:4,k)*NSE%Weight3D(k)
+!      &                     + %rhok(k,1)*Psi(1:4,k)*%Weight3D(k)
 !                enddo
 !             
 ! ! PROJECTION            
@@ -3940,7 +3931,7 @@ CONTRAITES DE COURRANTS
 !             endif             
 !             
 ! ! LA VISCOSITE TURBULENTE 
-!             if(NSE%OptVar(3))then 
+!             if(%OptVar(3))then 
 !                call EddyViscosity
 !      &         (
 !      &         SD%TD, SD%nbQuad3D, SD%GammaUk, SD%OmegaUk, SD%nuTurbk, err
@@ -3948,9 +3939,9 @@ CONTRAITES DE COURRANTS
 !             
 ! ! INTEGRATION
 !                RHS = 0.0d0
-!                do k = 1,NSE%nbQuad3D
+!                do k = 1,%nbQuad3D
 !                   RHS(1:4) = RHS(1:4) 
-!      &                     + NSE%nuTurbk(k)*Psi(1:4,k)*NSE%Weight3D(k)
+!      &                     + %nuTurbk(k)*Psi(1:4,k)*%Weight3D(k)
 !                enddo
 !             
 ! ! PROJECTION            
@@ -3968,7 +3959,7 @@ CONTRAITES DE COURRANTS
 !             endif                   
 ! 
 ! ! CONDUCTIVITE THERMIQUE
-!             if(NSE%OptVar(4))then 
+!             if(%OptVar(4))then 
 ! ! MULTIFLUIDE 
 !                do i = 1, SD%nbFluid
 !                   call ThermalConductivity
@@ -3983,9 +3974,9 @@ CONTRAITES DE COURRANTS
 !             
 ! ! INTEGRATION
 !                RHS = 0.0d0
-!                do k = 1,NSE%nbQuad3D
+!                do k = 1,%nbQuad3D
 !                   RHS(1:4) = RHS(1:4) 
-!      &                     + NSE%cvk(k,1)*Psi(1:4,k)*NSE%Weight3D(k)
+!      &                     + %cvk(k,1)*Psi(1:4,k)*%Weight3D(k)
 !                enddo
 !             
 ! ! PROJECTION            
@@ -4003,7 +3994,7 @@ CONTRAITES DE COURRANTS
 !             endif            
 !             
 ! ! CHALEUR SPECIFIQUE
-!             if(NSE%OptVar(5))then 
+!             if(%OptVar(5))then 
 ! ! MULTIFLUIDE 
 !                do i = 1, SD%nbFluid
 !                   call SpecificHeat
@@ -4018,9 +4009,9 @@ CONTRAITES DE COURRANTS
 !             
 ! ! INTEGRATION
 !                RHS = 0.0d0
-!                do k = 1,NSE%nbQuad3D
+!                do k = 1,%nbQuad3D
 !                   RHS(1:4) = RHS(1:4) 
-!      &                     + NSE%ckk(k,1)*Psi(1:4,k)*NSE%Weight3D(k)
+!      &                     + %ckk(k,1)*Psi(1:4,k)*%Weight3D(k)
 !                enddo
 !             
 ! ! PROJECTION            
@@ -4038,7 +4029,7 @@ CONTRAITES DE COURRANTS
 !             endif 
 !             
 ! ! LA DIFFUSIVITE THERMIQUE TURBULENTE 
-!             if(NSE%OptVar(6))then 
+!             if(%OptVar(6))then 
 !                call EddyViscosity
 !      &         (
 !      &         SD%TD, SD%nbQuad3D, SD%GammaUk, SD%OmegaUk, SD%nuTurbk, err
@@ -4052,9 +4043,9 @@ CONTRAITES DE COURRANTS
 !             
 ! ! INTEGRATION
 !                RHS = 0.0d0
-!                do k = 1,NSE%nbQuad3D
+!                do k = 1,%nbQuad3D
 !                   RHS(1:4) = RHS(1:4) 
-!      &                     + NSE%aTurbk(k)*Psi(1:4,k)*NSE%Weight3D(k)
+!      &                     + %aTurbk(k)*Psi(1:4,k)*%Weight3D(k)
 !                enddo
 !             
 ! ! PROJECTION            
@@ -4072,30 +4063,30 @@ CONTRAITES DE COURRANTS
 !             endif 
 !             
 ! ! LA COURBURE
-!             if(NSE%OptVar(7))then 
+!             if(%OptVar(7))then 
 ! ! INTERPOLATION DE LA COURBURE (J'UTILISE LA PREMIERE COMPOSANTE DU
 ! ! VECTEUR POUR FAIRE CA. CA EVITE D'ALLOUER....) 
 !                do i = 1, elNbVert
-!                   k = NSE%elVertInd(i)
-!                   NSE%CapForceLocCoef(1,i,j) = 0.0d0 
+!                   k = %elVertInd(i)
+!                   %CapForceLocCoef(1,i,j) = 0.0d0 
 !                   
 !                   do j = 1, SD%nbFluid - 1
-!                      NSE%CapForceLocCoef(1,i,1) = 
-!      &               NSE%CapForceLocCoef(1,i,1) + NSE%kappa(k,j)
+!                      %CapForceLocCoef(1,i,1) = 
+!      &               %CapForceLocCoef(1,i,1) + %kappa(k,j)
 !                   enddo 
 !                enddo 
 ! 
 ! ! CALCUL DE LA COURBURE
 !                call InterpNI
 !      &         (
-!      &         NSE%P1NI,NSE%CapForceCoef(1,:,1),NSE%CapForcek(1,:,1),err
+!      &         %P1NI,%CapForceCoef(1,:,1),%CapForcek(1,:,1),err
 !      &         )        
 ! 
 ! ! INTEGRATION
 !                RHS = 0.0d0
-!                do k = 1,NSE%nbQuad3D
+!                do k = 1,%nbQuad3D
 !                   RHS(1:4) = RHS(1:4) 
-!      &          + NSE%CapForcek(1,k,1)*Psi(1:4,k)*NSE%Weight3D(k)
+!      &          + %CapForcek(1,k,1)*Psi(1:4,k)*%Weight3D(k)
 !                enddo
 !             
 ! ! PROJECTION            
@@ -4114,28 +4105,28 @@ CONTRAITES DE COURRANTS
 ! 
 !             
 ! ! LA FORCE CAPILLAIRE
-!             if(NSE%OptVar(8))then 
+!             if(%OptVar(8))then 
 ! ! INTERPOLATION DE LA FORCE CAPILLAIRE
 !                do i = 1, elNbVert
-!                   k = NSE%elVertInd(i)
+!                   k = %elVertInd(i)
 !                   do j = 1, SD%nbFluid - 1
-!                      NSE%CapForceLocCoef(:,i,1) = 
-!      &               NSE%CapForceLocCoef(:,i,1) + NSE%CapForceGeoCoef(:,k,j)
+!                      %CapForceLocCoef(:,i,1) = 
+!      &               %CapForceLocCoef(:,i,1) + %CapForceGeoCoef(:,k,j)
 !                      enddo
 !                enddo 
 ! 
 ! ! CALCUL DE LA FORCE CAPILLAIRE
 !                call InterpNI2
 !      &         (
-!      &         NSE%P1NI,NSE%CapForceLocCoef(:,:,1),NSE%CapForcek(:,:,1),err
+!      &         %P1NI,%CapForceLocCoef(:,:,1),%CapForcek(:,:,1),err
 !      &         )
 !                          
 ! ! INTEGRATION
 !                do i = 1,3 
 !                   RHS = 0.0d0
-!                   do k = 1,NSE%nbQuad3D
+!                   do k = 1,%nbQuad3D
 !                      RHS(1:4) = RHS(1:4) 
-!      &             + NSE%CapForcek(i,k,1)*Psi(1:4,k)*NSE%Weight3D(k)
+!      &             + %CapForcek(i,k,1)*Psi(1:4,k)*%Weight3D(k)
 !                   enddo
 !             
 ! ! PROJECTION            
@@ -4154,14 +4145,14 @@ CONTRAITES DE COURRANTS
 !             endif  
 !             
 ! ! LA VORTICITE
-!             if(NSE%OptVar(9))then 
+!             if(%OptVar(9))then 
 ! ! COMPOSANTE 1            
 ! ! INTEGRATION
 !                RHS = 0.0d0
-!                do k = 1,NSE%nbQuad3D
+!                do k = 1,%nbQuad3D
 !                   RHS(1:4) = RHS(1:4) 
-!      &          + (NSE%gradUk(3,2,k)-NSE%gradUk(2,3,k))
-!      &          *  Psi(1:4,k)*NSE%Weight3D(k)
+!      &          + (%gradUk(3,2,k)-%gradUk(2,3,k))
+!      &          *  Psi(1:4,k)*%Weight3D(k)
 !                enddo
 !             
 ! ! PROJECTION            
@@ -4180,10 +4171,10 @@ CONTRAITES DE COURRANTS
 ! ! COMPOSANTE 2            
 ! ! INTEGRATION
 !                RHS = 0.0d0
-!                do k = 1,NSE%nbQuad3D
+!                do k = 1,%nbQuad3D
 !                   RHS(1:4) = RHS(1:4) 
-!      &          + (NSE%gradUk(1,3,k)-NSE%gradUk(3,1,k))
-!      &          *  Psi(1:4,k)*NSE%Weight3D(k)
+!      &          + (%gradUk(1,3,k)-%gradUk(3,1,k))
+!      &          *  Psi(1:4,k)*%Weight3D(k)
 !                enddo
 !             
 ! ! PROJECTION            
@@ -4202,10 +4193,10 @@ CONTRAITES DE COURRANTS
 ! ! COMPOSANTE 3            
 ! ! INTEGRATION
 !                RHS = 0.0d0
-!                do k = 1,NSE%nbQuad3D
+!                do k = 1,%nbQuad3D
 !                   RHS(1:4) = RHS(1:4) 
-!      &          + (NSE%gradUk(2,1,k)-NSE%gradUk(1,2,k))
-!      &          *  Psi(1:4,k)*NSE%Weight3D(k)
+!      &          + (%gradUk(2,1,k)-%gradUk(1,2,k))
+!      &          *  Psi(1:4,k)*%Weight3D(k)
 !                enddo
 !             
 ! ! PROJECTION            
@@ -4222,15 +4213,15 @@ CONTRAITES DE COURRANTS
 !                enddo                          
 !             endif                    
 !             
-! !  LE TENSEUR DU TAUX DES DEFORMATIONS
-!             if(NSE%OptVar(10))then 
+! !  LE TEUR DU TAUX DES DEFORMATIONS
+!             if(%OptVar(10))then 
 ! ! COMPOSANTE 12            
 ! ! INTEGRATION
 !                RHS = 0.0d0
-!                do k = 1,NSE%nbQuad3D
+!                do k = 1,%nbQuad3D
 !                   RHS(1:4) = RHS(1:4) 
-!      &          + 0.5d0*(NSE%gradUk(1,2,k)+NSE%gradUk(2,1,k))
-!      &          *  Psi(1:4,k)*NSE%Weight3D(k)
+!      &          + 0.5d0*(%gradUk(1,2,k)+%gradUk(2,1,k))
+!      &          *  Psi(1:4,k)*%Weight3D(k)
 !                enddo
 !             
 ! ! PROJECTION            
@@ -4249,10 +4240,10 @@ CONTRAITES DE COURRANTS
 ! ! COMPOSANTE 13            
 ! ! INTEGRATION
 !                RHS = 0.0d0
-!                do k = 1,NSE%nbQuad3D
+!                do k = 1,%nbQuad3D
 !                   RHS(1:4) = RHS(1:4) 
-!      &          + 0.5d0*(NSE%gradUk(1,3,k)+NSE%gradUk(3,1,k))
-!      &          *  Psi(1:4,k)*NSE%Weight3D(k)
+!      &          + 0.5d0*(%gradUk(1,3,k)+%gradUk(3,1,k))
+!      &          *  Psi(1:4,k)*%Weight3D(k)
 !                enddo
 !             
 ! ! PROJECTION            
@@ -4271,10 +4262,10 @@ CONTRAITES DE COURRANTS
 ! ! COMPOSANTE 23            
 ! ! INTEGRATION
 !                RHS = 0.0d0
-!                do k = 1,NSE%nbQuad3D
+!                do k = 1,%nbQuad3D
 !                   RHS(1:4) = RHS(1:4) 
-!      &          + 0.5d0*(NSE%gradUk(2,3,k)+NSE%gradUk(3,2,k))
-!      &          *  Psi(1:4,k)*NSE%Weight3D(k)
+!      &          + 0.5d0*(%gradUk(2,3,k)+%gradUk(3,2,k))
+!      &          *  Psi(1:4,k)*%Weight3D(k)
 !                enddo
 !             
 ! ! PROJECTION            
@@ -4292,13 +4283,13 @@ CONTRAITES DE COURRANTS
 !             endif  
 !             
 ! !  LA DIVERGENCE
-!             if(NSE%OptVar(11))then            
+!             if(%OptVar(11))then            
 ! ! INTEGRATION
 !                RHS = 0.0d0
-!                do k = 1,NSE%nbQuad3D
+!                do k = 1,%nbQuad3D
 !                   RHS(1:4) = RHS(1:4) 
-!      &          +(NSE%gradUk(1,1,k)+NSE%gradUk(2,2,k)+NSE%gradUk(3,3,k))
-!      &          * Psi(1:4,k)*NSE%Weight3D(k)
+!      &          +(%gradUk(1,1,k)+%gradUk(2,2,k)+%gradUk(3,3,k))
+!      &          * Psi(1:4,k)*%Weight3D(k)
 !                enddo
 !             
 ! ! PROJECTION            
@@ -4316,13 +4307,13 @@ CONTRAITES DE COURRANTS
 !             endif
 !             
 ! ! LA DENSITE DE COURANT
-!             if(MXE%OptVar(12))then 
+!             if(%OptVar(12))then 
 ! ! COMPOSANTE 1            
 ! ! INTEGRATION
 !                RHS = 0.0d0
-!                do k = 1,MXE%nbQuad3D
+!                do k = 1,%nbQuad3D
 !                   RHS(1:4) = RHS(1:4) 
-!      &          + MXE%CurlHk(1,k)*Psi(1:4,k)*MXE%Weight3D(k)
+!      &          + %CurlHk(1,k)*Psi(1:4,k)*%Weight3D(k)
 !                enddo
 !             
 ! ! PROJECTION            
@@ -4341,9 +4332,9 @@ CONTRAITES DE COURRANTS
 ! ! COMPOSANTE 2            
 ! ! INTEGRATION
 !                RHS = 0.0d0
-!                do k = 1,MXE%nbQuad3D
+!                do k = 1,%nbQuad3D
 !                   RHS(1:4) = RHS(1:4) 
-!      &          + MXE%CurlHk(2,k)*Psi(1:4,k)*MXE%Weight3D(k)
+!      &          + %CurlHk(2,k)*Psi(1:4,k)*%Weight3D(k)
 !                enddo
 !             
 ! ! PROJECTION            
@@ -4362,9 +4353,9 @@ CONTRAITES DE COURRANTS
 ! ! COMPOSANTE 3            
 ! ! INTEGRATION
 !                RHS = 0.0d0
-!                do k = 1,MXE%nbQuad3D
+!                do k = 1,%nbQuad3D
 !                   RHS(1:4) = RHS(1:4) 
-!      &          + MXE%CurlHk(3,k)*Psi(1:4,k)*MXE%Weight3D(k)
+!      &          + %CurlHk(3,k)*Psi(1:4,k)*%Weight3D(k)
 !                enddo
 !             
 ! ! PROJECTION            
@@ -4444,7 +4435,7 @@ CONTRAITES DE COURRANTS
 
 ! INITIALISATION
       timeStep = 0
-      from     = 'NSEReadSolution'
+      from     = 'ReadSolution'
       message  = ''
       
 ! CHARGEMENT DE LA SOLUTION INITIALE OU DE REDEMARRAGE
@@ -4551,7 +4542,7 @@ CONTRAITES DE COURRANTS
       character(len=CST_BUFFLEN)                :: message
 
 ! INITIALISATION
-      from     = 'NSEReadSolution'
+      from     = 'ReadSolution'
       message  = ''      
       
 ! IDENTIFICATION DU PROCHAIN FICHIER A CONSULTER
@@ -4629,7 +4620,7 @@ CONTRAITES DE COURRANTS
       integer                                         :: c
    
 ! INITIALISATION
-      from = 'NSESolutionInitialize'
+      from = 'SolutionInitialize'
        
 ! CHARGEMENT DE LA SOLUITON INITIALE  
       call SetInitialSolution(MP%SD%MD, SOL(1)%DP, err)
@@ -4648,7 +4639,7 @@ CONTRAITES DE COURRANTS
      &  )     
       if(err /= 0) then
          err = FAILURE()
-         message = 'NSEReadSolution'
+         message = 'ReadSolution'
          call WriteErrMessage(err,from, message)
          return
       endif 
@@ -4724,7 +4715,7 @@ CONTRAITES DE COURRANTS
       character(len=CST_BUFFLEN)                      :: message = ''
       
 ! INITIALISATION
-      from = 'NSEBoundaryCondition'
+      from = 'BoundaryCondition'
       
 ! IMPOSITION DES CONDITION DE DIRICHLET
       call DirichletUpdate(MP%SD%MD, SOL, time, err)
@@ -4755,7 +4746,7 @@ CONTRAITES DE COURRANTS
       character(len=CST_BUFFLEN)                      :: message = ''
       
 ! INITIALISATION
-      from = 'NSESolutionUpdate'
+      from = 'SolutionUpdate'
       
 ! ON EFFECTUE LES MISE A JOURS NECESSAIRE
 ! RECONSTRUCTION DES DERIVEES DE LA PSEUDO-CONCENTRATION SI NECESSAIRE
@@ -4795,7 +4786,7 @@ CONTRAITES DE COURRANTS
       character(len=CST_BUFFLEN)                :: message = ''     
       
 ! INITIALISATION
-      from = 'NSETimeStepInitialize'      
+      from = 'TimeStepInitialize'      
       
 
       err = OK()
@@ -4825,7 +4816,7 @@ CONTRAITES DE COURRANTS
       character(len=CST_BUFFLEN)                :: message = ''     
       
 ! INITIALISATION
-      from = 'NSETimeStepUpdate'    
+      from = 'TimeStepUpdate'    
       
 ! MISE A JOURS DE LA PSEUDO-CONCENTRATION
       if(MP%SD%nbFluid > 1)then

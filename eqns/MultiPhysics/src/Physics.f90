@@ -427,11 +427,8 @@
       select case(trim(PD%FD_MU(Fluid,Domain)%PQType))
       case('CONSTANT')
          nbPhiU = getNbNI(UNI)
-         do i = 1, n 
-            do j = 1, 3*nbPhiU
-               dmuk(i,j) = 0.0d0
-            enddo
-         enddo
+         dmuk(1:3*nbPhiU,1:n) = 0.0d0
+         
          err = OK()
 
       case('CARREAU-YASUDA')
