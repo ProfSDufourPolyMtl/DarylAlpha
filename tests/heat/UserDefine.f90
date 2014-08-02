@@ -269,7 +269,7 @@
 
 ! RETOURNER LA FORCE EVALUEE AU N POINTS x ET AU TEMPS t
       do i = 1, N
-         ExtForce(i) = -3.0d0*CST_PI**2.0d0
+         ExtForce(i) = 3.0d0*CST_PI**2.0d0
      &               *sin(x(1,i)*CST_PI)
      &               *sin(x(2,i)*CST_PI)
      &               *sin(x(3,i)*CST_PI)

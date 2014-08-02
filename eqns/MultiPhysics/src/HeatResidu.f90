@@ -406,12 +406,12 @@
 
          if(buildMat)then
             elMat(FINDEX:LINDEX, CINDEX) = 
-     &      elMat(FINDEX:LINDEX, CINDEX) -
+     &      elMat(FINDEX:LINDEX, CINDEX) +
      &      RW%RESIDU(1:nbPhiT)
          endif
 
          elRHS(FINDEX:LINDEX) = 
-     &   elRHS(FINDEX:LINDEX) +
+     &   elRHS(FINDEX:LINDEX) -
      &   RW%RESIDU(1:nbPhiT)*T(n)
       enddo
 
@@ -505,7 +505,7 @@
 
          if(buildMat)then
             elMat(FINDEX:LINDEX, CINDEX) = 
-     &      elMat(FINDEX:LINDEX, CINDEX) -
+     &      elMat(FINDEX:LINDEX, CINDEX) +
      &      RW%RESIDU(1:nbPhiT)
          endif
       enddo
