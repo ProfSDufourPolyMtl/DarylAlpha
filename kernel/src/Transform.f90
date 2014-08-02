@@ -305,7 +305,7 @@
       uXv = CrossProduct(u,v)
       
       if(present(normal))then
-	normal = uXv/sqrt(uXv(1)**2.0d0+uXv(2)**2.0d0+uXv(3)**2.0d0)
+         normal = uXv/sqrt(uXv(1)**2.0d0+uXv(2)**2.0d0+uXv(3)**2.0d0)
       endif
 
       AreaJacobian = uXv(1)*uXv(1) + uXv(2)*uXv(2) + uXv(3)*uXv(3)

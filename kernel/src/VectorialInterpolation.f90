@@ -332,7 +332,7 @@
             m = face(perm(j,2),k)
             n = face(perm(j,3),k)
            
-	    Psi(k,1) = Psi(k,1)+ Phi(l)*(GradPhi(m,2)*GradPhi(n,3)
+            Psi(k,1) = Psi(k,1)+ Phi(l)*(GradPhi(m,2)*GradPhi(n,3)
      &                                 - GradPhi(m,3)*GradPhi(n,2))
      
             Psi(k,2) = Psi(k,2)+ Phi(l)*(GradPhi(m,3)*GradPhi(n,1)
@@ -343,7 +343,8 @@
          enddo 
 !     MULTIPLIE PAR DEUX CAR C EST UN TETRAEDRE ET ON VEUT QUE 
 !     L'INTEGRALE DE PSI_alpha * NORMAL UNITAIRE = 1 SUR LA FACE alpha
-         Psi(k,1:3) = Psi(k,1:3)*2.0d0!*sigF(k)!faceArea(k)
+         Psi(k,1:3) = Psi(k,1:3)*2.0d0
+!*sigF(k)!faceArea(k)
       enddo      
       
       err = OK()
@@ -419,7 +420,8 @@
      
      
          enddo 
-         GradPsi(k,1:3,1:3) = GradPsi(k,1:3,1:3)*2.0d0!faceArea(k)
+         GradPsi(k,1:3,1:3) = GradPsi(k,1:3,1:3)*2.0d0
+!faceArea(k)
       enddo            
       err = OK()
       return 

@@ -198,9 +198,9 @@
       subroutine PseudoConcMerge1(N,F,NF,u)
       implicit none 
 ! ARGUMENTS
-      integer, intent(in)                           :: N
+      integer, intent(in)                             :: N
       double precision, dimension(:,:), intent(in)    :: F
-      integer, intent(in)                           :: NF
+      integer, intent(in)                             :: NF
       double precision, dimension(:,:), intent(inout) :: u
 
 ! VARIABLE 
@@ -227,11 +227,11 @@
       subroutine PseudoConcMerge2(N,M,F,NF,u)
       implicit none 
 ! ARGUMENTS
-      integer, intent(in)                             :: N
-      integer, intent(in)                             :: M
-      double precision, dimension(:,:), intent(in)      :: F
-      integer, intent(in)                             :: NF
-      double precision, dimension(:,:,:), intent(inout) :: u
+      integer, intent(in)                                :: N
+      integer, intent(in)                                :: M
+      double precision, dimension(:,:), intent(in)       :: F
+      integer, intent(in)                                :: NF
+      double precision, dimension(:,:,:), intent(inout)  :: u
 
 ! VARIABLE 
       integer                                         :: i 

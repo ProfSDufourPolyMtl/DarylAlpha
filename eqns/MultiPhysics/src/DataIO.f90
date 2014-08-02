@@ -817,7 +817,7 @@
      &   "| Adaptation                   : ", trim(on_off),          "|"
      
          write(IOS_LOG,'(a,e13.6,t61,a)') 
-     &   "| Pas de temps maximal         : ", dtMin,                 "|"
+     &   "| Pas de temps minimal         : ", dtMin,                 "|"
      
          write(IOS_LOG,'(a,e13.6,t61,a)') 
      &   "| Pas de temps maximal         : ", dtMax,                 "|"

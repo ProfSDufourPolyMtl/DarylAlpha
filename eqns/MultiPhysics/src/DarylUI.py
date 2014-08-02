@@ -640,7 +640,7 @@ class DarylDisplay:
 		
 		ParamTitle = urwid.Text( [('subtitle',"Parametres")])
 		TR_eps     = self.create_edit("eps              : ", self.TR_eps, self.edit_TR_eps_event)
-		TR_DIFFTOL = self.create_edit("diffusion tol : ", self.TR_DIFFTOL, self.edit_TR_DIFFTOL_event)
+		TR_DIFFTOL = self.create_edit("diffusion tol    : ", self.TR_DIFFTOL, self.edit_TR_DIFFTOL_event)
 		TR_NbFluid = self.create_edit("nbFluid (2 ou 3) : ", self.TR_NbFluid, self.edit_TR_NbFluid_event)
 		
 		TR_Recovery = urwid.Text( [('subtitle',"Reconstruction des derivees")])
@@ -659,7 +659,7 @@ class DarylDisplay:
 		
 		EM_eps = self.create_edit("    eps : ", self.EM_eps, self.edit_EM_eps_event)
 		
-		pile3 = urwid.Pile([StabTitle, TR_SUPG, BlankTitle, ParamTitle, TR_eps, TR_NbFluid, BlankTitle, TR_Recovery, SLF, DLF, QF, MR, DL2P], focus_item=4)
+		pile3 = urwid.Pile([StabTitle, TR_SUPG, BlankTitle, ParamTitle, TR_eps, TR_DIFFTOL, TR_NbFluid, BlankTitle, TR_Recovery, SLF, DLF, QF, MR, DL2P], focus_item=4)
 		pile4 = urwid.Pile([self.EM_Mixte_CheckBox, BlankTitle, self.EM_Regularisee_CheckBox, EM_eps], focus_item=0)
 		
 		output = urwid.Columns([Blank, Blank, pile3, pile4], 0, focus_column=2)
@@ -746,6 +746,7 @@ class DarylDisplay:
 		pile2 = urwid.Pile([
 		A13, 
 		A14,
+		A15,
 		A16, 
 		A17, 
 		A18, 
