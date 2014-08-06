@@ -1243,7 +1243,7 @@ class DarylDisplay:
 		
 	def initialize(self):
 		self.FD_Stokes       = '.FALSE.'
-		self.FD_Element         = 'P2+P1'
+		self.FD_Element         = 'MINI'
 		self.FD_Gravity         = '.FALSE.'
 		self.FD_Convection      = '.FALSE.'
 		self.FD_Viscoel         = '.FALSE.'
@@ -1277,8 +1277,8 @@ class DarylDisplay:
 		self.OptVar9            = '.FALSE.'
 		self.OptVar10           = '.FALSE.'
 		
-		self.HT_Heat       = '.FALSE.'
-		self.HT_Element         = 'P2'
+		self.HT_Heat       	= '.FALSE.'
+		self.HT_Element         = 'P1'
 		self.HT_Convection      = '.FALSE.'
 		self.HT_ViscDiss        = '.FALSE.'
 		self.HT_Joule           = '.FALSE.'
@@ -1295,14 +1295,14 @@ class DarylDisplay:
 		self.OptVar13           = '.FALSE.'
 
 		self.TR_Transport       = '.FALSE.'
-		self.TR_Element         = 'P2'
+		self.TR_Element         = 'P1'
 		self.TR_External        = '.FALSE.'
 		self.TR_SUPG            = '.TRUE.'
 		self.TR_DG              = '.FALSE.'
 		self.TR_DG_SL           = '.FALSE.'
 		self.TR_DG_SL_Type      = 'NONE'
 		self.TR_eps             = '1.0d-1'
-		self.TR_DIFFTOL         = '2.0d-1'
+		self.TR_DIFFTOL         = '1.0d6'
 		self.TR_Recovery        = 'DL2P'
 		self.TR_NbFluid         = '1'
 		self.A20                = '1.0d0'
