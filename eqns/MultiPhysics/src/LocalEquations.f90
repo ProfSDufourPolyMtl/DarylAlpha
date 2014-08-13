@@ -127,8 +127,8 @@
       if(gravity)then
          call FDGravity
      &   (
-     &   RW, ED, PhiU, nbPhiU, Gravityk, Adim(6), nbQuad, Weight, jac, 
-     &   buildmat, diff, elMat, elRHS, err
+     &   RW, ED, PhiU, nbPhiU, Gravityk, FDrhok, Adim(6), nbQuad, 
+     &   Weight, jac, buildmat, diff, elMat, elRHS, err
      &   )
       endif
       
@@ -136,8 +136,8 @@
       if(centrifugal)then
          call FDCentrifugal
      &  (
-     &  RW, ED, PhiU, nbPhiU, Omega, Adim(7), nbQuad, Quad, weight, jac, 
-     &  buildMat, diff, elMat, elRHS, err
+     &  RW, ED, PhiU, nbPhiU, Omega, FDrhok, Adim(7), nbQuad, Quad, 
+     &  weight, jac, buildMat, diff, elMat, elRHS, err
      &  )
       endif
       

@@ -6,9 +6,9 @@
 ! DONNEES GLOBALES PRIVEES DU MODULE                                   !
 !======================================================================!
 ! LA STRUCTURE EST COIDEREE COMME ETANT UN SINGLETON
-      character(len=16), parameter, private     :: PC    = 'LINEAR'
+!       character(len=16), parameter, private     :: PC    = 'LINEAR'
 !       character(len=16), parameter, private     :: PC    = 'CUBIC'
-!       character(len=16), parameter, private     :: PC    = 'SINUSOIDAL'
+      character(len=16), parameter, private     :: PC    = 'SINUSOIDAL'
 
 ! STANDARD
       double precision, parameter, private      :: PCMIN = 0.0d0

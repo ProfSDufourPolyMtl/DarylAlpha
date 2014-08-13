@@ -35,7 +35,7 @@
       integer, parameter, private               :: CONVERGENCE = 100
       integer, parameter, private               :: DIVERGENCE  = 101
       integer, parameter, private               :: GOON        = 102
-      integer, parameter, private               :: STATIONARY  = 100
+      integer, parameter, private               :: STATIONARY  = 103
       integer, parameter, private               :: DGDIM       = 128
 
 !======================================================================!

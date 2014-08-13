@@ -856,58 +856,73 @@
      &   "| mu_t div(grad(U))            : ", Adim(4),               "|"
          
       write(IOS_LOG,'(a,e13.6,t61,a)') 
-     &   "| grad(P) et div(U)            : ", Adim(5),               "|"
+     &   "| grad(P)                      : ", Adim(5),               "|"
          
       write(IOS_LOG,'(a,e13.6,t61,a)') 
-     &   "| rho Cv dTdt                  : ", Adim(6),               "|"
+     &   "| Gravite                      : ", Adim(6),               "|"
          
       write(IOS_LOG,'(a,e13.6,t61,a)') 
-     &   "| rho Cv U grad(T)             : ", Adim(7),               "|"
+     &   "| force centrifuge             : ", Adim(7),               "|"
          
       write(IOS_LOG,'(a,e13.6,t61,a)') 
-     &   "| Ck div(grad(T))              : ", Adim(8),               "|"
+     &   "| force de coriolis            : ", Adim(8),               "|"
          
       write(IOS_LOG,'(a,e13.6,t61,a)') 
-     &   "| Ck_t div(grad(T))            : ", Adim(9),               "|"
+     &   "| force capillaire)            : ", Adim(9),               "|"
          
       write(IOS_LOG,'(a,e13.6,t61,a)') 
-     &   "| gravite                      : ", Adim(10),              "|"
+     &   "| force de Lorentz             : ", Adim(10),              "|"
          
       write(IOS_LOG,'(a,e13.6,t61,a)') 
-     &   "| force centrifuge             : ", Adim(11),              "|"
+     &   "| force externe                : ", Adim(11),              "|"
          
       write(IOS_LOG,'(a,e13.6,t61,a)') 
-     &   "| force de Coriolis            : ", Adim(12),              "|"
+     &   "| div(U)                       : ", Adim(12),              "|"
          
       write(IOS_LOG,'(a,e13.6,t61,a)') 
-     &   "| force capillaire             : ", Adim(13),              "|"
+     &   "| rho Cv dT/dt                 : ", Adim(13),              "|"
          
       write(IOS_LOG,'(a,e13.6,t61,a)') 
-     &   "| dissipation visqueuse        : ", Adim(14),              "|"
+     &   "| rho Cv U grad(T)             : ", Adim(14),              "|"
 
       write(IOS_LOG,'(a,e13.6,t61,a)') 
-     &   "| dT_ijdt                      : ", Adim(15),              "|"
+     &   "| div(Ck grad(T))              : ", Adim(15),              "|"
 
       write(IOS_LOG,'(a,e13.6,t61,a)') 
-     &   "| T_ij                         : ", Adim(16),              "|"
+     &   "| div(Ck_T grad(T))            : ", Adim(16),              "|"
 
       write(IOS_LOG,'(a,e13.6,t61,a)') 
-     &   "| lambda (U grad) T_ij         : ", Adim(17),              "|"
+     &   "| dissipation visqueuse        : ", Adim(17),              "|"
 
       write(IOS_LOG,'(a,e13.6,t61,a)') 
-     &   "| lambda div(U) T_ij           : ", Adim(18),              "|"
+     &   "| force de Joule               : ", Adim(18),              "|"
 
       write(IOS_LOG,'(a,e13.6,t61,a)') 
-     &   "| lambda T_ij grad(U)^t        : ", Adim(19),              "|"
+     &   "| force externe                : ", Adim(19),              "|"
 
       write(IOS_LOG,'(a,e13.6,t61,a)') 
-     &   "| eta (grad(U)+grad(U)^t)      : ", Adim(20),              "|"
+     &   "| dF/dt                        : ", Adim(20),              "|"
 
       write(IOS_LOG,'(a,e13.6,t61,a)') 
-     &   "| (alpha lambda)/eta T_ij^2    : ", Adim(21),              "|"
+     &   "| U grad(F)                    : ", Adim(21),              "|"
 
       write(IOS_LOG,'(a,e13.6,t61,a)') 
-     &   "| exponential PTT              : ", Adim(22),              "|"
+     &   "| force externe                : ", Adim(22),              "|"
+     
+      write(IOS_LOG,'(a,e13.6,t61,a)') 
+     &   "| mu dH/dt                     : ", Adim(23),              "|"
+
+      write(IOS_LOG,'(a,e13.6,t61,a)') 
+     &   "| rot(rho rot(H))              : ", Adim(24),              "|"
+
+      write(IOS_LOG,'(a,e13.6,t61,a)') 
+     &   "| force de Ohm                 : ", Adim(25),              "|"
+
+      write(IOS_LOG,'(a,e13.6,t61,a)') 
+     &   "| force externe                : ", Adim(26),              "|"
+
+      write(IOS_LOG,'(a,e13.6,t61,a)') 
+     &   "| mu div(H)                    : ", Adim(27),              "|"
           
       write(IOS_LOG,'(a)') 
      &   '|                                                           |'
