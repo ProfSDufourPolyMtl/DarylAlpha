@@ -6,9 +6,9 @@
 ! DONNEES GLOBALES PRIVEES DU MODULE                                   !
 !======================================================================!
 ! LA STRUCTURE EST COIDEREE COMME ETANT UN SINGLETON
-!       character(len=16), parameter, private     :: PC    = 'LINEAR'
+      character(len=16), parameter, private     :: PC    = 'LINEAR'
 !       character(len=16), parameter, private     :: PC    = 'CUBIC'
-      character(len=16), parameter, private     :: PC    = 'SINUSOIDAL'
+!       character(len=16), parameter, private     :: PC    = 'SINUSOIDAL'
 
 ! STANDARD
       double precision, parameter, private      :: PCMIN = 0.0d0
@@ -49,7 +49,7 @@
 ! NOTE : CETTE FONCTION EST CELLE QUI PERMET DE DEFINIR LA PSEUDO 
 !        CONCENTRATION.  AU DEPART, SEULLE LA VERSION SINUSOIDALE 
 !        ETAIT DISPONIBLE.  J'AI DECIDER DE METTRE CETTE FONCTION 
-!        DA LES MAI DE L'UTILISATEUR.  JE CROIS QUE CETTE 
+!        DANS LES MAINS DE L'UTILISATEUR.  JE CROIS QUE CETTE 
 !        FACON DE FAIRE FACILITE L'ETUDE DES DIFFERENTES POSSIBILITES
 !        ET L'INNOVATION.
 !        

@@ -65,7 +65,9 @@
       write(IOS_STDOUT,'(a)')
      &   "| Version : VIII - THE DAMN THING IS ALIVE!!!!              |"
       write(IOS_STDOUT,'(a)')
-     &   "| Auteur  : Roland Rivard et Yann-Meign Law-Kam-Cio         |"
+     &   "| Auteurs : Roland Rivard, Yann-Meign Law-Kam-Cio et        |"
+      write(IOS_STDOUT,'(a)')
+     &   "|           Daniel Levesque                                 |"
       write(IOS_STDOUT,'(a)')
      &   "| 2008-2014                                                 |"
       write(IOS_STDOUT,'(a)')
