@@ -1251,7 +1251,7 @@
 !======================================================================!
       subroutine FDGravity
      &  (
-     &  RW, ED, PhiU, nbPhiU, Gravityk, A, nbQuad, weight, jac, 
+     &  RW, ED, PhiU, nbPhiU, Gravityk, FDrhok, A, nbQuad, weight, jac, 
      &  buildMat, diff, elMat, elRHS, err
      &  )
       implicit none 
@@ -1261,6 +1261,7 @@
       double precision, dimension(:,:), intent(in)    :: PhiU
       integer, intent(in)                             :: nbPhiU
       double precision, dimension(:,:), intent(in)    :: Gravityk
+      double precision, dimension(:), intent(in)      :: FDrhok
       double precision, intent(in)                    :: A
       integer, intent(in)                             :: nbQuad
       double precision, dimension(:), intent(in)      :: weight
@@ -1310,7 +1311,7 @@
 
             RW%RESIDU(FINDEX:LINDEX) = 
      &      RW%RESIDU(FINDEX:LINDEX) +
-     &      Gravityk(i,k)*weight(k)*PhiU(1:nbPhiU,k)
+     &      FDrhok(k)*Gravityk(i,k)*weight(k)*PhiU(1:nbPhiU,k)
          enddo
       enddo
       RW%RESIDU(1:3*nbPhiU) = RW%RESIDU(1:3*nbPhiU)*ABS(jac)*A
@@ -1407,8 +1408,8 @@
 !======================================================================!
       subroutine FDCentrifugal
      &  (
-     &  RW, ED, PhiU, nbPhiU, Omega, A, nbQuad, Quad, weight, jac, 
-     &  buildMat, diff, elMat, elRHS, err
+     &  RW, ED, PhiU, nbPhiU, Omega, FDrhok, A, nbQuad, Quad, weight, 
+     &  jac, buildMat, diff, elMat, elRHS, err
      &  )
       implicit none 
 ! ARGUMENT(S)
@@ -1417,6 +1418,7 @@
       double precision, dimension(:,:), intent(in)    :: PhiU
       integer, intent(in)                             :: nbPhiU
       double precision, dimension(:), intent(in)      :: Omega
+      double precision, dimension(:), intent(in)      :: FDrhok
       double precision, intent(in)                    :: A
       double precision, dimension(:,:), intent(in)    :: Quad
       integer, intent(in)                             :: nbQuad
@@ -1477,7 +1479,7 @@
 
             RW%RESIDU(FINDEX:LINDEX) = 
      &      RW%RESIDU(FINDEX:LINDEX) +
-     &      Centrifugal(i)*weight(k)*PhiU(1:nbPhiU,k)
+     &      Centrifugal(i)*weight(k)*PhiU(1:nbPhiU,k)*FDrhok(k)
          enddo
       enddo
       RW%RESIDU(1:3*nbPhiU) = RW%RESIDU(1:3*nbPhiU)*ABS(jac)*A
