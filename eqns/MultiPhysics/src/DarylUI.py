@@ -191,6 +191,9 @@ class DarylDisplay:
 		
 		self.PrecDeg            = dataFile.readline().replace ( "\n", "" )
 
+		self.TR_Masse           = dataFile.readline().replace ( "\n", "" )
+		self.A28                = dataFile.readline().replace ( "\n", "" )
+
 # IMPRESSION DU FICHIER DATA
 	def printDataFile(self):
 		if(self.dataFilename == ''):
@@ -324,6 +327,9 @@ class DarylDisplay:
 		dataFile.write(self.DGmaxIter.strip().upper()+'\n')
 		
 		dataFile.write(self.PrecDeg.strip().upper()+'\n')
+
+		dataFile.write(self.TR_Masse.strip().upper()+'\n')
+		dataFile.write(self.A28.strip().upper()+'\n')
 		dataFile.close()
 			
 # IMPRESSION D'UN FICHIER DATA AVEC LES OPTIONS PAR DEFAUT
@@ -407,9 +413,13 @@ class DarylDisplay:
 		self.TR_External_CheckBox=urwid.CheckBox("   Force externe", self.TR_External.upper()=='.TRUE.', False, on_state_change=self.set_TR_External_event)
 		self.TR_External_CheckBox=urwid.AttrWrap(self.TR_External_CheckBox, 'checkbox', 'checkbox')
 		
+		self.TR_Masse_CheckBox=urwid.CheckBox("   Masse", self.TR_Masse.upper()=='.TRUE.', False, on_state_change=self.set_TR_Masse_event)
+		self.TR_Masse_CheckBox=urwid.AttrWrap(self.TR_Masse_CheckBox, 'checkbox', 'checkbox')
+		
 		pile3 = urwid.Pile([
 		self.TR_EquatioFD_CheckBox, 
-		self.TR_External_CheckBox],
+		self.TR_External_CheckBox,
+		self.TR_Masse_CheckBox],
 		focus_item=0)
 		
 # EQUATION DE MAXWELL
@@ -532,6 +542,12 @@ class DarylDisplay:
 			self.TR_External = '.TRUE.'
 		else:
 			self.TR_External = '.FALSE.'
+			
+	def set_TR_Masse_event(self, rb, state):
+		if state:
+			self.TR_Masse = '.TRUE.'
+		else:
+			self.TR_Masse = '.FALSE.'
 			
 			
 		
@@ -757,11 +773,13 @@ class DarylDisplay:
 		A20 = self.create_edit("dF/dt                 : ", self.A20, self.edit_A20_event)
 		A21 = self.create_edit("U grad(F)             : ", self.A21, self.edit_A21_event)
 		A22 = self.create_edit("force externe         : ", self.A22, self.edit_A22_event)
+		A28 = self.create_edit("F                     : ", self.A28, self.edit_A28_event)
 		
 		pile3 = urwid.Pile([
 		A20, 
 		A21, 
-		A22],
+		A22,
+		A28],
 		focus_item=0)
 
 # EQUATION DE MAXWELL
@@ -863,7 +881,10 @@ class DarylDisplay:
                 self.A26 = text
                 
 	def edit_A27_event(self, w, text):
-                self.A27 = text            
+                self.A27 = text    
+                
+	def edit_A28_event(self, w, text):
+                self.A28 = text        
                 
 
 		
@@ -1312,6 +1333,8 @@ class DarylDisplay:
 		self.OptVar15           = '.FALSE.'
 		self.OptVar16           = '.FALSE.'
 		self.OptVar17           = '.FALSE.'
+		self.TR_Masse           = '.FALSE.'
+		self.A28                = '1.0d0'
 		
 		self.EM_Maxwell         = '.FALSE.'
 		self.EM_Element         = 'N1'

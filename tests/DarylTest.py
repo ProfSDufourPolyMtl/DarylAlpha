@@ -75,8 +75,8 @@ def DarylTestMain():
 	HTCProblem     = ['heatConvect']
 	HTCEquation    = ['problem']
 	
-	TRProblem     = ['transport']
-	TREquation    = ['problem']
+	TRProblem     = ['transport', 'hyperConvect', 'hyperMass', 'hyperUnstd']
+	TREquation    = ['problem'  ,  'problem'    , 'problem'  , 'problem']
 	
 	MXProblem     = ['ampere' , 'ampere_current']
 	MXEquation    = ['problem', 'problem'   ]
