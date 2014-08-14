@@ -272,6 +272,7 @@
       type, private :: TransportData
 ! COMMUTATEUR DE CONFIGURATION 
       logical                                      :: ExtForce  =.false.
+      logical                                      :: Masse     =.false.
       
 ! STABILISATION / GALERKIN DISCONTINU
       logical                                      :: SUPG      =.false.
@@ -961,13 +962,14 @@
 !======================================================================!         
       subroutine TransportInitialize
      &  (
-     &  TR, SD, ExtForce, SUPG, eps, FDIFFTOL, recovery, err
+     &  TR, SD, ExtForce, Masse, SUPG, eps, FDIFFTOL, recovery, err
      &  )
       implicit none 
 ! ARGUMENTS
       type(TransportData), intent(inout)           :: TR
       type(SharedData), intent(in)                 :: SD
       logical, intent(in)                          :: ExtForce
+      logical, intent(in)                          :: Masse 
       logical, intent(in)                          :: SUPG
       double precision, intent(in)                 :: eps
       double precision, intent(in)                 :: FDIFFTOL
@@ -985,6 +987,7 @@
       message = ''
 ! INITIALISATION
       TR%ExtForce = ExtForce
+      TR%Masse    = Masse 
       TR%SUPG     = SUPG
       
 ! ESPACE DE TRAVAIL 
@@ -1274,7 +1277,8 @@
      &  HTConvection, HTViscDiss, HTJoule, HTExtForce, 
      &  
      &  Transport,
-     &  TRExtForce, TRSUPG, TReps, TRFDIFFTOL, TRrecovery, nbFluid,
+     &  TRExtForce, TRMasse, TRSUPG, TReps, TRFDIFFTOL, TRrecovery, 
+     &  nbFluid,
      &  
      &  Maxwell, 
      &  EMOhm, EMExtForce, EMMixed, EMRegul, EMeps,
@@ -1311,6 +1315,7 @@
       
       logical, intent(in)                          :: Transport
       logical, intent(in)                          :: TRExtForce
+      logical, intent(in)                          :: TRMasse
       logical, intent(in)                          :: TRSUPG
       double precision, intent(in)                 :: TReps
       double precision, intent(in)                 :: TRFDIFFTOL
@@ -1359,8 +1364,8 @@
      
       call TransportInitialize
      &  (
-     &  MP%TR, MP%SD, TRExtForce, TRSUPG, TReps, TRFDIFFTOL, TRrecovery, 
-     &  err
+     &  MP%TR, MP%SD, TRExtForce, TRMasse, TRSUPG, TReps, TRFDIFFTOL,  
+     &  TRrecovery, err
      &  )
       if(err /= 0) return
      
@@ -3175,7 +3180,7 @@
       endif 
       
 !----------------------------------------------------------------------!
-! LES TERMES DE FORCES DEFINIES PAR L'UTILISATEUR 
+! LES TERMES DE FORCES DEFINIES PAR L UTILISATEUR 
 ! ELAVUATION DE LA FORCE EN TOUT POINT DE GAUSS     
       if(SD%Stokes .and. FD%ExtForce)then 
          call StokesExtForce
@@ -3303,12 +3308,12 @@
             call Transport
      &      (
      &      TR%RW, SD%ED, TR%F(:,i), TR%dFdt(:,i), TR%PhiF, 
-     &      TR%BkGradPhiF, TR%nbPhiF, TR%dFkdt(:,i), TR%GradFk(:,:,i), 
-     &      i, FD%PhiU, FD%BkGradPhiU, FD%nbPhiU,  FD%Uk, FD%UNI, 
-     &      SD%unsteady, SOLCj, time, TR%ExtForce, TR%ExtForcek, 
-     &      TR%DExtForcek, TR%SUPG, SD%Adim, SD%nbQuad3D, SD%Weight3D, 
-     &      SD%absJac3D, SD%elDim, buildmat, diff, SD%elMat, SD%elRHS, 
-     &      err
+     &      TR%BkGradPhiF, TR%nbPhiF, TR%Fk(:,i), TR%dFkdt(:,i), 
+     &      TR%GradFk(:,:,i), i, FD%PhiU, FD%BkGradPhiU, FD%nbPhiU, 
+     &      FD%Uk, FD%UNI, SD%unsteady, SOLCj, time, TR%ExtForce, 
+     &      TR%ExtForcek, TR%DExtForcek, TR%Masse, TR%SUPG, SD%Adim, 
+     &      SD%nbQuad3D, SD%Weight3D, SD%absJac3D, SD%elDim, buildmat, 
+     &      diff, SD%elMat, SD%elRHS, err
      &      )
          enddo
       endif
@@ -4873,8 +4878,7 @@ CONTRAITES DE COURRANTS
 !======================================================================!
 !                                                                      !
 !======================================================================!         
-      
-      
+ 
       
       
       

@@ -136,8 +136,8 @@
       if(centrifugal)then
          call FDCentrifugal
      &  (
-     &  RW, ED, PhiU, nbPhiU, Omega, Adim(7), nbQuad, Quad, weight, jac, 
-     &  buildMat, diff, elMat, elRHS, err
+     &  RW, ED, PhiU, nbPhiU, Omega, FDrhok, Adim(7), nbQuad, Quad, 
+     &  weight, jac, buildMat, diff, elMat, elRHS, err
      &  )
       endif
       
@@ -310,9 +310,9 @@
 !======================================================================!      
       subroutine Transport
      &   (
-     &   RW, ED, F, dFdt, PhiF, BkGradPhiF, nbPhiF, dFkdt, GradFk, FID, 
-     &   PhiU, BkGradPhiU, nbPhiU,  Uk, UNI, unsteady, Cj, time, 
-     &   ExtForce, Forcek, DForcek, SUPG, Adim, nbQuad, Weight, 
+     &   RW, ED, F, dFdt, PhiF, BkGradPhiF, nbPhiF, Fk, dFkdt, GradFk, 
+     &   FID, PhiU, BkGradPhiU, nbPhiU,  Uk, UNI, unsteady, Cj, time, 
+     &   ExtForce, Forcek, DForcek, Masse, SUPG, Adim, nbQuad, Weight, 
      &   jac, elDim, buildmat, diff, elMat, elRHS, err
      &   )
       implicit none
@@ -324,6 +324,7 @@
       double precision, dimension(:,:), intent(in)    :: PhiF
       double precision, dimension(:,:,:), intent(in)  :: BkGradPhiF
       integer, intent(in)                             :: nbPhiF
+      double precision, dimension(:), intent(in)      :: Fk 
       double precision, dimension(:), intent(in)      :: dFkdt
       double precision, dimension(:,:), intent(in)    :: GradFk
       integer, intent(in)                             :: FID
@@ -338,6 +339,7 @@
       logical, intent(in)                             :: ExtForce
       double precision, dimension(:), intent(in)      :: Forcek
       double precision, dimension(:,:), intent(in)    :: DForcek
+      logical, intent(in)                             :: Masse 
       logical, intent(in)                             :: SUPG
       double precision, dimension(:), intent(in)      :: Adim
       integer, intent(in)                             :: nbQuad
@@ -353,14 +355,14 @@
 ! CONSTRUCTION DU SYSTEME ELEMENTAIRE ELEMENTAIRE 
 ! LE TERME TRANSITOIRE
       if(unsteady)then 
-         call TRMassF
+         call TRTimeMassF
      &   (
      &   RW, ED, dFdt, PhiF, nbPhiF, FID, Cj, Adim(20), nbQuad, weight, 
      &   jac, buildMat, diff, elMat, elRHS, err
      &   )
          
          if(SUPG)then
-            call TRSUPGMassF
+            call TRSUPGTimeMassF
      &      (
      &      RW, ED, PhiU, nbPhiU, dFdt, PhiF, BKGradPhiF, nbPhiF, Uk, 
      &      dFkdt, FID, Cj, Adim(20), nbQuad, weight, jac, elDim, 
@@ -403,7 +405,24 @@
      &      )
          endif 
       endif 
-      
+
+! LE TERME DE MASSE
+      if(Masse)then 
+         call TRMassF
+     &   (
+     &   RW, ED, F, PhiF, nbPhiF, FID, Adim(28), nbQuad, weight, 
+     &   jac, buildMat, diff, elMat, elRHS, err
+     &   )
+         
+         if(SUPG)then
+            call TRSUPGMassF
+     &      (
+     &      RW, ED, PhiU, nbPhiU, F, PhiF, BKGradPhiF, nbPhiF, Uk, 
+     &      Fk, FID, Adim(28), nbQuad, weight, jac, elDim, 
+     &      buildMat, diff, elMat, elRHS, err
+     &      )
+         endif         
+      endif
       err = OK()
       return 
       end subroutine Transport 

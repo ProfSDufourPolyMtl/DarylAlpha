@@ -64,19 +64,19 @@ def DarylTestMain():
 
 	#os.remove('compare.res')
 	NSProblem     = ['poisplan', 'poisplan_debit']
-	NSEquation    = ['problem' , 'problem']
+	NSEquation    = ['problem'  , 'problem']
 	
-	HTProblem     = ['heat'   , 'heat_convection']
-	HTEquation    = ['problem', 'problem'        ]
+	HTProblem     = ['heat'   , 'heatUnstdDiff', 'heatConvect']
+	HTEquation    = ['problem', 'problem'      , 'problem']
 	
-	TRProblem     = ['transport']
-	TREquation    = ['problem']
+	TRProblem     = ['transport', 'hyperConvect', 'hyperMass', 'hyperUnstd']
+	TREquation    = ['problem'  ,  'problem'    , 'problem'  , 'problem']
 	
 	MXProblem     = ['ampere' , 'ampere_current']
 	MXEquation    = ['problem', 'problem'   ]
 	
-	MixedProblem  = ['pois2fluids', 'pois3fluids', 'poisplan_heat', 'hartmann']
-	MixedEquation = ['problem'    , 'problem'    , 'problem'      , 'problem']
+	MixedProblem  = ['pois2fluids']
+	MixedEquation = ['problem']
 	
 	problem  = []
 	equation = []
@@ -86,7 +86,7 @@ def DarylTestMain():
 	
 	problem  = problem  + HTProblem
 	equation = equation + HTEquation
-	
+
 	problem  = problem  + TRProblem
 	equation = equation + TREquation
 	
