@@ -552,11 +552,12 @@
       endif
 
 ! ADIMENSIONALISATION
-      SD%Adim = Adim
-      
+      SD%Adim      = Adim
+      SD%OptVar    = .false.
+!       SD%OptVar(3) = .true.
 ! VARIABLES OPTIONNELLES
 !       do i = 1, MAXOPTVAR
-!          if(OptVar(i))then 
+!          if(SD%OptVar(i))then 
 !             call AddMeshOptional(SD%MD, trim(OptVarName(i)), err)
 !          endif
 !       enddo
@@ -3649,6 +3650,8 @@ CONTRAITES DE COURRANTS
       integer                                   :: j 
       integer                                   :: k 
       integer                                   :: e
+      integer                                   :: elTag
+      character(len=2)                          :: var
       integer                                   :: nbElement
       integer                                   :: elNbVert
       double precision, dimension(:,:), pointer :: elcoord      =>NULL()
@@ -3747,7 +3750,7 @@ CONTRAITES DE COURRANTS
 
 ! LES VARIABLES OPTIONNELLES
 ! GESTION DU REDEMARRAGE
-      nbOpt = getMeshNbOptional(MP%SD%MD)
+      nbOpt = 0!getMeshNbOptional(MP%SD%MD)
       if(present(restart))then
          if(restart) nbOpt = 0
       endif
@@ -3762,22 +3765,22 @@ CONTRAITES DE COURRANTS
 !          call DLLTFACTORIZE(4,ProjMat,err)
 !          
 ! ! RECUPERATION DE DONNEES         
-!          elNbVert  = getElNbVert(%ED,err)
-!          nbElement = getMeshNbElement(%MD, err)
+!          elNbVert  = getElNbVert(MP%SD%ED,err)
+!          nbElement = getMeshNbElement(MP%SD%MD, err)
 ! 
 ! ! BOUCLE SUR LES /L/MENTS
 !          do e = 1, nbElement
 ! ! ON VA CHERCHER LA NUMEROTATION LOCALE
-!             call getMeshElNumbr(%MD,e,%elNumbr, err)
-!             call getMeshElVertex(%MD,e,%elVert,err)
-!             call getMeshElVertInd(%MD,e,%elVertInd,err)  
+!             call getMeshElNumbr(MP%SD%MD,e,MP%SD%elNumbr, err)
+!             call getMeshElVertex(MP%SD%MD,e,MP%SD%elVert,err)
+!             call getMeshElVertInd(MP%SD%MD,e,MP%SD%elVertInd,err)  
 ! 
 ! ! LA MATRICE DE TRANSFORMATION DES DERIVEES
-!             call BkMat(%elVert, %Bk, jac, err)
+!             call BkMat(MP%SD%elVert, MP%SD%Bk, jac, err)
 !             
 ! ! RECUPERATION DU MATERIAUX
-!             ElTag = getMeshElTag(%MD, e, err)
-! 
+!             ElTag = getMeshElTag(MP%SD%MD, e, err)
+! ! 
 ! 
 ! !----------------------------------------------------------------------!
 ! !                       LE CHAMP DE VITESSE
@@ -3846,44 +3849,53 @@ CONTRAITES DE COURRANTS
 ! !----------------------------------------------------------------------!
 ! !                       LA PSEUDO-CONCENTRATION
 ! 
-!             if(SD%nbFluid > 1)then
+!             if(MP%SD%nbFluid > 1)then
 ! ! LES COEFFICIENTS
-!                do i = 1, SD%nbFluid - 1
+!                do i = 1, MP%SD%nbFluid - 1
 !                   var = 'F1'
 !                   if(i == 2) var = 'F2'
 !                   
 !                   call getElVarCoef
 !      &            (
-!      &            %ED,var,%elNumbr,%SOLSTAR,%Fhat,err
+!      &            MP%SD%ED,var,MP%SD%elNumbr,MP%TR%SOLSTAR,
+!      &            MP%TR%Fhat(:,i),err
 !      &            )
 ! 
 ! ! INTERPOLATION DE LA PSEUDO CONCENTRATION
-!                   call InterpNI(TR%FNI,TR%FHat(:,i),TR%FHatk(:,i),err)
+!                   call InterpNI
+!      &            (
+!      &            MP%TR%FNI,MP%TR%FHat(:,i),MP%TR%FHatk(:,i),err
+!      &            )
 !                enddo
 !             endif     
 ! 
 !          
 ! ! PROJECTION ET ECRITURE DES VARIABLES OPTIONNELLES
 ! ! LA VISCOSITE
-!             idum = SD%nbFluid - 1
-!             if(%OptVar(1))then 
+!             idum = MP%SD%nbFluid - 1
+!             if(MP%SD%OptVar(1))then 
 ! ! MULTIFLUIDE 
-!                do i = 1, SD%nbFluid
+!                do i = 1, MP%SD%nbFluid
 !                   call Viscosity
-!       &           (
-!       &           SD%PD, SD%nbQuad3D, i, ElTag, FD%GammaUk, FD%muk(:,i), err
-!       &           )
+!      &           (
+!      &           MP%SD%PD, MP%SD%nbQuad3D, i, ElTag, MP%FD%GammaUk, 
+!      &           MP%FD%muk(:,i), err
+!      &           )
 !                enddo 
 !                
 !                if(idum > 0)then
-!                   call PseudoConcMerge(SD%nbQuad3D, TR%FHatk, idum, FD%muk)
+!                   call PseudoConcMerge
+!      &           (
+!      &           MP%SD%nbQuad3D, MP%TR%FHatk, idum, MP%FD%muk
+!      &           )
 !                endif
 !             
 ! ! INTEGRATION
 !                RHS = 0.0d0
-!                do k = 1,%nbQuad3D
+!                do k = 1,MP%SD%nbQuad3D
 !                   RHS(1:4) = RHS(1:4) 
-!      &                     + %muk(k,1)*Psi(1:4,k)*%Weight3D(k)
+!      &                     + MP%FD%muk(k,1)*Psi(1:4,k)
+!      &                     * MP%SD%Weight3D(k)
 !                enddo
 !             
 ! ! PROJECTION            
@@ -3899,26 +3911,31 @@ CONTRAITES DE COURRANTS
 !                   write(IOS_SOL, '(E23.16)') ProjVar(i)
 !                enddo
 !             endif 
-!             
+! !             
 ! ! LA DENSITE            
-!             if(%OptVar(2))then 
+!             if(MP%SD%OptVar(3))then 
 ! ! MULTIFLUIDE 
-!                do i = 1, SD%nbFluid
+!                do i = 1, MP%SD%nbFluid
 !                   call Density
-!       &           (
-!       &           SD%PD, SD%nbQuad3D, i, ElTag, FD%rhok(:,i), err
-!       &           )
+!      &           (
+!      &           MP%SD%PD, MP%SD%nbQuad3D, i, ElTag, MP%FD%rhok(:,i), 
+!      &           err
+!      &           )
 !                enddo 
 !                
 !                if(idum > 0)then
-!                   call PseudoConcMerge(SD%nbQuad3D, TR%FHatk, idum, FD%rhok)
+!                   call PseudoConcMerge
+!      &            (
+!      &            MP%SD%nbQuad3D, MP%TR%FHatk, idum, MP%FD%rhok
+!      &            )
 !                endif
 !             
 ! ! INTEGRATION
 !                RHS = 0.0d0
-!                do k = 1,%nbQuad3D
+!                do k = 1,MP%SD%nbQuad3D
 !                   RHS(1:4) = RHS(1:4) 
-!      &                     + %rhok(k,1)*Psi(1:4,k)*%Weight3D(k)
+!      &                     + MP%FD%rhok(k,1)*Psi(1:4,k)
+!      &                     * MP%SD%Weight3D(k)
 !                enddo
 !             
 ! ! PROJECTION            
@@ -4376,7 +4393,7 @@ CONTRAITES DE COURRANTS
 !                   write(IOS_SOL, '(E23.16)') ProjVar(i)
 !                enddo                          
 !             endif                           
-!          enddo         
+!          enddo  
 !       endif    
 
 ! AUTRES DONNEES NECESSAIRES AU REDEMARRAGE (NON LUES PAR LE POSTPROC)  

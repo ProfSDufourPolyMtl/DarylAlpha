@@ -1311,7 +1311,7 @@
 
             RW%RESIDU(FINDEX:LINDEX) = 
      &      RW%RESIDU(FINDEX:LINDEX) +
-     &      FDrhok(k)*Gravityk(i,k)*weight(k)*PhiU(1:nbPhiU,k)
+     &      FDRhok(k)*Gravityk(i,k)*weight(k)*PhiU(1:nbPhiU,k)
          enddo
       enddo
       RW%RESIDU(1:3*nbPhiU) = RW%RESIDU(1:3*nbPhiU)*ABS(jac)*A
