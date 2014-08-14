@@ -66,8 +66,8 @@ def DarylTestMain():
 	NSProblem     = ['poisplan', 'poisplan_debit']
 	NSEquation    = ['problem' , 'problem']
 	
-	HTProblem     = ['heat']
-	HTEquation    = ['problem']
+	HTProblem     = ['heat'   , 'heat_convection']
+	HTEquation    = ['problem', 'problem'        ]
 	
 	TRProblem     = ['transport']
 	TREquation    = ['problem']

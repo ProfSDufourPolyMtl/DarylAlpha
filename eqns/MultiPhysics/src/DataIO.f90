@@ -755,10 +755,6 @@
          write(IOS_LOG,'(a,1x,a,t61,a)')  
      &   "| Force externe de l'usager    : ", on_off,                "|"
      
-         on_off = Bool2Char(TRSUPG)
-         write(IOS_LOG,'(a,1x,a,t61,a)')  
-     &   "| SUPG                         : ", on_off,                "|"
-     
          on_off = Bool2Char(EMMixed)
          write(IOS_LOG,'(a,1x,a,t61,a)')  
      &   "| Formulation mixte            : ", on_off,                "|"

@@ -127,8 +127,8 @@
       if(gravity)then
          call FDGravity
      &   (
-     &   RW, ED, PhiU, nbPhiU, Gravityk, Adim(6), nbQuad, Weight, jac, 
-     &   buildmat, diff, elMat, elRHS, err
+     &   RW, ED, PhiU, nbPhiU, Gravityk, FDrhok, Adim(6), nbQuad, 
+     &   Weight, jac, buildmat, diff, elMat, elRHS, err
      &   )
       endif
       
