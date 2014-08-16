@@ -37,7 +37,7 @@ def CompareProblemSolution(problem, res):
 		idum = sol.readline()
 		
 		if(nref != nsol):
-			res.write('La longueur des solution est non conforme.\n')
+			res.write('La longueur des solutions est non conforme.\n')
 		else:
 			dsum   = 1.0
 			dscale = 0.0
@@ -64,16 +64,10 @@ def DarylTestMain():
 
 	#os.remove('compare.res')
 	NSProblem     = ['poisplan', 'poisplan_debit']
-	NSEquation    = ['problem'  , 'problem']
+	NSEquation    = ['problem' , 'problem']
 	
-	HTProblem     = ['heat']
-	HTEquation    = ['problem']
-	
-	HTUDProblem     = ['heatUnstdDiff']
-	HTUDEquation    = ['problem']
-
-	HTCProblem     = ['heatConvect']
-	HTCEquation    = ['problem']
+	HTProblem     = ['heat'   , 'heatUnstdDiff', 'heatConvect']
+	HTEquation    = ['problem', 'problem'      , 'problem']
 	
 	TRProblem     = ['transport']
 	TREquation    = ['problem']
@@ -92,12 +86,6 @@ def DarylTestMain():
 	
 	problem  = problem  + HTProblem
 	equation = equation + HTEquation
-
-	problem  = problem  + HTUDProblem
-	equation = equation + HTUDEquation
-
-	problem  = problem  + HTCProblem
-	equation = equation + HTCEquation
 	
 	problem  = problem  + TRProblem
 	equation = equation + TREquation
