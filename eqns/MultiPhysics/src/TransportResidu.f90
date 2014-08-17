@@ -290,7 +290,7 @@
 !======================================================================!
 !                                                                      !
 !======================================================================!
-      subroutine TRMassF
+      subroutine TRTimeMassF
      &  (
      &  RW, ED, dFdt, PhiF, nbPhiF, id, Cj, A, nbQuad, weight, jac,
      &  buildMat, diff, elMat, elRHS, err
@@ -367,7 +367,7 @@
 
       err = OK()
       return
-      end subroutine TRMassF
+      end subroutine TRTimeMassF
 !======================================================================!
 !                                                                      !
 !======================================================================!
@@ -526,7 +526,7 @@
 !======================================================================!
 !                                                                      !
 !======================================================================!
-      subroutine TRSUPGMassF
+      subroutine TRSUPGTimeMassF
      &  (
      &  RW, ED, PhiU, nbPhiU, dFdt, PhiF, GradPhiF, nbPhiF, Uk, dFkdt, 
      &  id, Cj, A, nbQuad, weight, jac, elDim, buildMat, diff, elMat, 
@@ -652,7 +652,7 @@
 
       err = OK()
       return
-      end subroutine TRSUPGMassF
+      end subroutine TRSUPGTimeMassF
 !======================================================================!
 !                                                                      !
 !======================================================================!
@@ -911,6 +911,215 @@
       err = OK()
       return
       end subroutine TRSUPGForce
+!======================================================================!
+!                                                                      !
+!======================================================================!
+      subroutine TRMassF
+     &  (
+     &  RW, ED, F, PhiF, nbPhiF, id, A, nbQuad, weight, jac,
+     &  buildMat, diff, elMat, elRHS, err
+     &  )
+      implicit none 
+! ARGUMENT(S)
+      type(TRResiduWorkspace), intent(inout)          :: RW
+      type(ElementData), intent(in)                   :: ED
+      double precision, dimension(:), intent(in)      :: F
+      double precision, dimension(:,:), intent(in)    :: PhiF
+      integer, intent(in)                             :: nbPhiF
+      integer, intent(in)                             :: id
+      double precision, intent(in)                    :: A
+      integer, intent(in)                             :: nbQuad
+      double precision, dimension(:), intent(in)      :: weight
+      double precision, intent(in)                    :: jac
+      logical, intent(in)                             :: buildMat
+      logical, intent(in)                             :: diff
+      double precision, dimension(:,:), intent(inout) :: elMat
+      double precision, dimension(:), intent(inout)   :: elRHS
+      integer, intent(out)                            :: err 
+
+! VARIABLE(S)
+      integer                                   :: k            = 0
+      integer                                   :: n            = 0
+      integer                                   :: FINDEX       = 0
+      integer                                   :: LINDEX       = 0
+      integer                                   :: CINDEX       = 0
+      integer                                   :: FOffset      = 0
+
+! INITIALISATION
+      if(id==1)then 
+         FOffset = getElVarOffset(ED,'F1',err)
+         
+      elseif(id==2) then
+         FOffset = getElVarOffset(ED,'F2',err)
+         
+      else
+         err = DOMAIN_ERR()
+         call WriteErrMessage(err,'TRMassF')
+         return
+      endif
+
+! CONSTRUCTION dU TERME DE MASSE
+      do n = 1, nbPhiF
+         call DZEROS(nbPhiF, RW%RESIDU(1:nbPhiF))
+
+         do k = 1, nbQuad
+            RW%RESIDU(1:nbPhiF) =
+     &      RW%RESIDU(1:nbPhiF) +
+     &      PhiF(n,k)*weight(k)*
+     &      PhiF(1:nbPhiF,k)
+         enddo 
+         RW%RESIDU(1:nbPhiF)=RW%RESIDU(1:nbPhiF)*ABS(jac)*A
+
+! POSITIONNEMENT DANS LA MATRICE ELEMENTAIRE
+         FINDEX = FOffset + 1
+         LINDEX = FOffset + nbPhiF
+         CINDEX = FOffset + n
+
+! AJOUT A LA MATRICE ELEMENTAIRE
+         if(buildMat)then
+            elMat(FINDEX:LINDEX,CINDEX) = 
+     &      elMat(FINDEX:LINDEX,CINDEX) +
+     &      RW%RESIDU(1:nbPhiF)
+         endif
+
+! AJOUT AU MEMBRE DE DROITE ELEMENTAIRE
+         elRHS(FINDEX:LINDEX) = 
+     &   elRHS(FINDEX:LINDEX) - 
+     &   RW%RESIDU(1:nbPhiF)*F(n)
+      enddo
+
+      err = OK()
+      return
+      end subroutine TRMassF
+!======================================================================!
+!                                                                      !
+!======================================================================!
+      subroutine TRSUPGMassF
+     &  (
+     &  RW, ED, PhiU, nbPhiU, F, PhiF, GradPhiF, nbPhiF, Uk, Fk, 
+     &  id, A, nbQuad, weight, jac, elDim, buildMat, diff, elMat, 
+     &  elRHS, err
+     &  )
+      implicit none 
+! ARGUMENT(S)
+      type(TRResiduWorkspace), intent(inout)          :: RW
+      type(ElementData), intent(in)                   :: ED
+      double precision, dimension(:,:), intent(in)    :: PhiU
+      integer, intent(in)                             :: nbPhiU
+      double precision, dimension(:), intent(in)      :: F
+      double precision, dimension(:,:), intent(in)    :: PhiF
+      double precision, dimension(:,:,:), intent(in)  :: GradPhiF
+      integer, intent(in)                             :: nbPhiF
+      double precision, dimension(:,:), intent(in)    :: Uk
+      double precision, dimension(:), intent(in)      :: Fk
+      integer, intent(in)                             :: id
+      double precision, intent(in)                    :: A
+      integer, intent(in)                             :: nbQuad
+      double precision, dimension(:), intent(in)      :: weight
+      double precision, intent(in)                    :: jac
+      double precision, dimension(:), intent(in)      :: elDim
+      logical, intent(in)                             :: buildMat
+      logical, intent(in)                             :: diff
+      double precision, dimension(:,:), intent(inout) :: elMat
+      double precision, dimension(:), intent(inout)   :: elRHS
+      integer, intent(out)                            :: err
+
+! VARIABLE(S)
+      integer                                   :: i            = 0
+      integer                                   :: k            = 0
+      integer                                   :: n            = 0
+      integer                                   :: FINDEX       = 0
+      integer                                   :: LINDEX       = 0
+      integer                                   :: CINDEX       = 0
+      integer                                   :: FOffset      = 0
+      integer                                   :: UOffset      = 0
+
+! INITIALISATION
+      if(id==1)then 
+         FOffset = getElVarOffset(ED,'F1',err)
+         
+      elseif(id==2) then
+         FOffset = getElVarOffset(ED,'F2',err)
+         
+      else
+         err = DOMAIN_ERR()
+         call WriteErrMessage(err,'TRSUPGMassF')
+         return
+      endif
+      UOffset = getElVarOffset(ED,'U1',err)
+
+      do k = 1, nbQuad
+! PREPARATION DE UGradPhiU
+         RW%ETA(1:nbPhiF,k) = Uk(1,k)*GradPhiF(1:nbPhiF,1,k) 
+     &                   + Uk(2,k)*GradPhiF(1:nbPhiF,2,k)
+     &                   + Uk(3,k)*GradPhiF(1:nbPhiF,3,k) 
+
+! EVALUATION DE RW%TAU
+         RW%TAU(k) = evalTau(Uk(1:3,k), elDim, 0.0d0,err)
+      enddo 
+
+! CONSTRUCTION dU TERME DE SUPGMassF
+      do n = 1, nbPhiF
+         call DZEROS(nbPhiF, RW%RESIDU(1:nbPhiF))
+
+         do k = 1, nbQuad
+            RW%RESIDU(1:nbPhiF) =
+     &      RW%RESIDU(1:nbPhiF) +
+     &      PhiF(n,k)*RW%ETA(1:nbPhiF,k)*RW%TAU(k)*weight(k)
+         enddo 
+         RW%RESIDU(1:nbPhiF)=RW%RESIDU(1:nbPhiF)*ABS(jac)*A
+
+! POSITIONNEMENT DANS LA MATRICE ELEMENTAIRE
+         FINDEX = FOffset + 1
+         LINDEX = FOffset + nbPhiF
+         CINDEX = FOffset + n
+
+! AJOUT A LA MATRICE ELEMENTAIRE
+         if(buildMat)then
+            elMat(FINDEX:LINDEX,CINDEX) = 
+     &      elMat(FINDEX:LINDEX,CINDEX) +
+     &      RW%RESIDU(1:nbPhiF)
+         endif
+
+! AJOUT AU MEMBRE DE DROITE ELEMENTAIRE
+         elRHS(FINDEX:LINDEX) = 
+     &   elRHS(FINDEX:LINDEX) - 
+     &   RW%RESIDU(1:nbPhiF)*F(n)
+      enddo
+
+! TERMES SUPPLEMENTAIRES POUR LA DERIVEE DE GATEAUX
+      if(buildMat .and. diff)then
+! CONSTRUCTION DU TERME DE SUPGMassF
+         do n = 1, nbPhiU
+            do i = 1, 3
+               call DZEROS(nbPhiF, RW%RESIDU(1:nbPhiF))
+
+               do k = 1, nbQuad
+                  RW%RESIDU(1:nbPhiF) =
+     &            RW%RESIDU(1:nbPhiF) +
+     &            Fk(k)*(PhiU(n,k)*GradPhiF(1:nbPhiF,i,k))*
+     &            RW%TAU(k)*weight(k)
+               enddo 
+               RW%RESIDU(1:nbPhiF) = 
+     &         RW%RESIDU(1:nbPhiF)*ABS(jac)*A
+
+! POSITIONNEMENT DANS LA MATRICE ELEMENTAIRE
+               FINDEX = FOffset + 1
+               LINDEX = FOffset + nbPhiF
+               CINDEX = UOffset + n + (i-1)*nbPhiU
+
+! AJOUT A LA MATRICE ELEMENTAIRE
+
+               elMat(FINDEX:LINDEX,CINDEX) = 
+     &         elMat(FINDEX:LINDEX,CINDEX) +
+     &         RW%RESIDU(1:nbPhiF)
+            enddo 
+         enddo
+      endif
+
+      err = OK()
+      return
+      end subroutine TRSUPGMassF
 !======================================================================!
 !                                                                      !
 !======================================================================!

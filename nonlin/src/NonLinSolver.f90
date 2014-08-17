@@ -173,6 +173,7 @@
       logical                                      :: Transport
       character(len=8)                             :: TRElType
       logical                                      :: TRExtForce
+      logical                                      :: TRMasse 
       logical                                      :: TRSUPG
       logical                                      :: TRDG
       logical                                      :: TRDGSL
@@ -273,14 +274,14 @@
      &  FDViscoelForm, FDGravity, FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce, Heat, HTElType, HTConvection,
      &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
-     &  TRExtForce, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, TRFDIFFTOL,
-     &  TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm, EMExtForce,  
-     &  EMMixed, EMRegul, EMeps, Turbulence, TurbViscModel, TurbViscCS, 
-     &  TurbViscDelta, Unsteady, TimeScheme, maxTimeStep, order, adapt, 
-     &  dtMax, dtMin, dtRtol, dtAtol, solver, krylov, pkrylov, 
-     &  LPrecond, LPType, RPrecond, RPType, reordering, Maxfil, maxtol, 
-     &  atol, MaxPicard, MaxNewton, SolTol, ResTol, DGSolTol, DGResTol, 
-     &  DGmaxIter, PrecDeg, Adim, OptVar, err
+     &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
+     &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm,  
+     &  EMExtForce, EMMixed, EMRegul, EMeps, Turbulence, TurbViscModel, 
+     &  TurbViscCS, TurbViscDelta, Unsteady, TimeScheme, maxTimeStep, 
+     &  order, adapt, dtMax, dtMin, dtRtol, dtAtol, solver, krylov, 
+     &  pkrylov, LPrecond, LPType, RPrecond, RPType, reordering, Maxfil, 
+     &  maxtol, atol, MaxPicard, MaxNewton, SolTol, ResTol, DGSolTol, 
+     &  DGResTol, DGmaxIter, PrecDeg, Adim, OptVar, err
      &  )
 ! ALLOCATION ET INITIALISATION DES MODULES
       write(IOS_STDOUT,'(a)') 
@@ -430,7 +431,8 @@
      &  HTConvection, HTViscDiss, HTJoule, HTExtForce, 
      &  
      &  Transport,
-     &  TRExtForce, TRSUPG, TReps, TRFDIFFTOL, TRrecovery, TRnbFluid,
+     &  TRExtForce, TRMasse, TRSUPG, TReps, TRFDIFFTOL, TRrecovery, 
+     &  TRnbFluid,
      &  
      &  Maxwell, 
      &  EMOhm, EMExtForce, EMMixed, EMRegul, EMeps,
@@ -521,9 +523,9 @@
      &  FDViscoelModel, FDViscoelForm, FDGravity, FDCentrifugal,  
      &  FDCoriolis, FDCapForce, FDLorentz, FDExtForce, Heat, HTElType, 
      &  HTConvection, HTViscDiss, HTJoule, HTExtForce, Transport, 
-     &  TRElType, TRExtForce, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps,
-     &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm, 
-     &  EMExtForce, EMMixed, EMRegul, EMeps, Turbulence,  
+     &  TRElType, TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, 
+     &  TReps, TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, 
+     &  EMOhm, EMExtForce, EMMixed, EMRegul, EMeps, Turbulence,  
      &  TurbViscModel, Unsteady, TimeScheme, maxTimeStep, order,  
      &  adapt, dtMax, dtMin, dtRtol, dtAtol, solver, krylov, pkrylov, 
      &  LPrecond, LPType, RPrecond, RPType, reordering, Maxfil, maxtol, 
@@ -1276,7 +1278,7 @@
             if(.not. NLS%RESTART)then
 ! ECRITURE DE LA SOLUTION
                call NLSWriteSolution(NLS, './sol/iter', err)
-               
+
 ! APPEL DE LA MISE A JOUR 
                call NLSTimeStepUpdate(NLS, restart, NewtonFailure, err)               
             else

@@ -35,14 +35,14 @@
      &  FDViscoelForm, FDGravity, FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce, Heat, HTElType, HTConvection,
      &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
-     &  TRExtForce, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, TRFDIFFTOL,
-     &  TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm, EMExtForce,  
-     &  EMMixed, EMRegul, EMeps, Turbulence, TurbViscModel, TurbViscCS, 
-     &  TurbViscDelta, Unsteady, TimeScheme, maxTimeStep, order, adapt, 
-     &  dtMax, dtMin, dtRtol, dtAtol, solver, krylov, pkrylov, LPrecond, 
-     &  LPType, RPrecond, RPType, reordering, Maxfil, maxtol, atol, 
-     &  MaxPicard, MaxNewton, SolTol, ResTol, DGSolTol, DGResTol, 
-     &  DGmaxIter, PrecDeg, Adim, OptVar, err
+     &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
+     &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm,   
+     &  EMExtForce, EMMixed, EMRegul, EMeps, Turbulence, TurbViscModel,  
+     &  TurbViscCS, TurbViscDelta, Unsteady, TimeScheme, maxTimeStep,  
+     &  order, adapt, dtMax, dtMin, dtRtol, dtAtol, solver, krylov, 
+     &  pkrylov, LPrecond, LPType, RPrecond, RPType, reordering, Maxfil, 
+     &  maxtol, atol, MaxPicard, MaxNewton, SolTol, ResTol, DGSolTol, 
+     &  DGResTol, DGmaxIter, PrecDeg, Adim, OptVar, err
      &  )
       implicit none 
 ! ARGUMENTS
@@ -69,6 +69,7 @@
       logical, intent(out)                         :: Transport
       character(len=*), intent(out)                :: TRElType
       logical, intent(out)                         :: TRExtForce
+      logical, intent(out)                         :: TRMasse
       logical, intent(out)                         :: TRSUPG
       logical, intent(out)                         :: TRDG
       logical, intent(out)                         :: TRDGSL
@@ -264,7 +265,10 @@
       read(IOS_DATA, *) DGResTol           
       read(IOS_DATA, *) DGmaxIter          
       
-      read(IOS_DATA, *) PrecDeg            
+      read(IOS_DATA, *) PrecDeg   
+
+      read(IOS_DATA, *) TRMasse
+      read(IOS_DATA, *) Adim(28)  
       
       close(IOS_DATA)
 
@@ -276,14 +280,14 @@
      &  FDViscoelForm, FDGravity, FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce, Heat, HTElType, HTConvection,
      &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
-     &  TRExtForce, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, TRFDIFFTOL,
-     &  TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm, EMExtForce, 
-     &  EMMixed, EMRegul, EMeps, Turbulence, TurbViscModel, Unsteady, 
-     &  TimeScheme, maxTimeStep, order, adapt, dtMax, dtMin, dtRtol, 
-     &  dtAtol, solver, krylov, pkrylov, LPrecond, LPType, RPrecond, 
-     &  RPType, reordering, Maxfil, maxtol, atol, MaxPicard, MaxNewton, 
-     &  SolTol, ResTol, DGSolTol, DGResTol, DGmaxIter, PrecDeg, Adim,
-     &  OptVar, err
+     &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
+     &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm, 
+     &  EMExtForce, EMMixed, EMRegul, EMeps, Turbulence, TurbViscModel, 
+     &  Unsteady, TimeScheme, maxTimeStep, order, adapt, dtMax, dtMin, 
+     &  dtRtol, dtAtol, solver, krylov, pkrylov, LPrecond, LPType, 
+     &  RPrecond, RPType, reordering, Maxfil, maxtol, atol, MaxPicard, 
+     &  MaxNewton, SolTol, ResTol, DGSolTol, DGResTol, DGmaxIter, 
+     &  PrecDeg, Adim, OptVar, err
      &  )
      
       err = OK()
@@ -298,14 +302,14 @@
      &  FDViscoelForm, FDGravity, FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce, Heat, HTElType, HTConvection,
      &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
-     &  TRExtForce, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, TRFDIFFTOL,
-     &  TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm, EMExtForce, 
-     &  EMMixed, EMRegul, EMeps, Turbulence, TurbViscModel, Unsteady, 
-     &  TimeScheme, maxTimeStep, order, adapt, dtMax, dtMin, dtRtol, 
-     &  dtAtol, solver, krylov, pkrylov, LPrecond, LPType, RPrecond, 
-     &  RPType, reordering, Maxfil, maxtol, atol, MaxPicard, MaxNewton, 
-     &  SolTol, ResTol, DGSolTol, DGResTol, DGmaxIter, PrecDeg, Adim,
-     &  OptVar, err
+     &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
+     &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm, 
+     &  EMExtForce, EMMixed, EMRegul, EMeps, Turbulence, TurbViscModel, 
+     &  Unsteady, TimeScheme, maxTimeStep, order, adapt, dtMax, dtMin, 
+     &  dtRtol, dtAtol, solver, krylov, pkrylov, LPrecond, LPType, 
+     &  RPrecond, RPType, reordering, Maxfil, maxtol, atol, MaxPicard, 
+     &  MaxNewton, SolTol, ResTol, DGSolTol, DGResTol, DGmaxIter, 
+     &  PrecDeg, Adim, OptVar, err
      &  )
       implicit none 
 ! ARGUMENTS
@@ -332,6 +336,7 @@
       logical, intent(in)                          :: Transport
       character(len=*), intent(in)                 :: TRElType
       logical, intent(in)                          :: TRExtForce
+      logical, intent(in)                          :: TRMasse
       logical, intent(in)                          :: TRSUPG
       logical, intent(in)                          :: TRDG
       logical, intent(in)                          :: TRDGSL
@@ -484,9 +489,9 @@
      &  FDViscoelForm, FDGravity, FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce, Heat, HTElType, HTConvection,
      &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
-     &  TRExtForce, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, TRFDIFFTOL,
-     &  TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm, EMExtForce, 
-     &  EMMixed, EMRegul, EMeps, Turbulence, TurbViscModel,  
+     &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
+     &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm, 
+     &  EMExtForce, EMMixed, EMRegul, EMeps, Turbulence, TurbViscModel,  
      &  Unsteady, TimeScheme, maxTimeStep, order, adapt, dtMax, dtMin,  
      &  dtRtol, dtAtol, solver, krylov, pkrylov, LPrecond, LPType, 
      &  RPrecond, RPType, reordering, Maxfil, maxtol, atol, MaxPicard, 
@@ -519,6 +524,7 @@
       logical, intent(in)                          :: Transport
       character(len=*), intent(in)                 :: TRElType
       logical, intent(in)                          :: TRExtForce
+      logical, intent(in)                          :: TRMasse 
       logical, intent(in)                          :: TRSUPG
       logical, intent(in)                          :: TRDG
       logical, intent(in)                          :: TRDGSL
@@ -707,6 +713,10 @@
          write(IOS_LOG,'(a,1x,a,t61,a)')  
      &   "| Force externe de l'usager    : ", on_off,                "|"
      
+         on_off = Bool2Char(TRMasse)
+         write(IOS_LOG,'(a,1x,a,t61,a)')  
+     &   "| Masse                        : ", on_off,                "|"
+     
          on_off = Bool2Char(TRSUPG)
          write(IOS_LOG,'(a,1x,a,t61,a)')  
      &   "| SUPG                         : ", on_off,                "|"
@@ -754,10 +764,6 @@
          on_off = Bool2Char(EMExtForce)
          write(IOS_LOG,'(a,1x,a,t61,a)')  
      &   "| Force externe de l'usager    : ", on_off,                "|"
-     
-         on_off = Bool2Char(TRSUPG)
-         write(IOS_LOG,'(a,1x,a,t61,a)')  
-     &   "| SUPG                         : ", on_off,                "|"
      
          on_off = Bool2Char(EMMixed)
          write(IOS_LOG,'(a,1x,a,t61,a)')  

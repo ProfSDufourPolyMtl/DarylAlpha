@@ -5840,11 +5840,10 @@
 !======================================================================!
       subroutine getMeshFluxTable
      &           (
-     &           W, MD, var, e, nbElFace, nbPhi, indNodFace, err
+     &            MD, var, e, nbElFace, nbPhi, indNodFace, err
      &           ) 
       implicit none 
 ! ARGUMENT(S)
-      integer, dimension(:,:), intent(inout)        :: W
       type(MeshData), intent(in)                    :: MD
       character(len=*), intent(in)                  :: var
       integer, intent(in)                           :: e
@@ -5854,6 +5853,7 @@
       integer, intent(out)                          :: err
 
 ! VARIABLE(S)
+      integer, dimension(128,128)               :: W       
       integer                                   :: ID
       integer                                   :: nbPhiMax
       integer                                   :: i

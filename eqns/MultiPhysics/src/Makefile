@@ -50,8 +50,7 @@ FluidDynResidu.o:./FluidDynResidu.f90
 	 $(F90) -c $(FFLAGS) ./FluidDynResidu.f90 $(FINCLUDE)
 	 
 GlobalEquations.o:./GlobalEquations.f90 ElectroMagResidu.o \
-		FluidDynResidu.o GlobalEquations.o \
-		HeatResidu.o LocalEquations.o Multiphase.o \
+		FluidDynResidu.o HeatResidu.o LocalEquations.o Multiphase.o \
 		Physics.o TransportResidu.o Turbulence.o Viscoel.o
 	 $(F90) -c $(FFLAGS) ./GlobalEquations.f90 $(FINCLUDE)
 	 
