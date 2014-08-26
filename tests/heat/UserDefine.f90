@@ -410,6 +410,11 @@
       case('FD_GAMMA')
          PQParam = 1.0d0
          PQType  = 'CONSTANT'  
+
+! COEFFICIENT DE DILATATION THERMIQUE
+      case( 'FD_ALPHA')
+         PQParam = 1.0d0
+         PQType  = 'CONSTANT' 
          
 ! CHALEUR SPECIFIQUE
       case('HT_CV')

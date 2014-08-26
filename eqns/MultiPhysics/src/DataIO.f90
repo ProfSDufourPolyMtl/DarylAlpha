@@ -32,7 +32,8 @@
       subroutine ReadDataFile
      &  (
      &  Stokes, FDElType, FDConvection, FDViscoel, FDViscoelModel, 
-     &  FDViscoelForm, FDGravity, FDCentrifugal, FDCoriolis, 
+     &  FDViscoelForm, FDGravity, FDBoussinesq, FDBoussRefTemp, 
+     &  FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce, Heat, HTElType, HTConvection,
      &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
@@ -53,6 +54,8 @@
       character(len=*), intent(out)                :: FDViscoelModel
       character(len=*), intent(out)                :: FDViscoelForm
       logical, intent(out)                         :: FDGravity
+      logical, intent(out)                         :: FDBoussinesq
+      double precision, intent(out)                :: FDBoussRefTemp
       logical, intent(out)                         :: FDCentrifugal
       logical, intent(out)                         :: FDCoriolis
       logical, intent(out)                         :: FDCapForce
@@ -269,6 +272,10 @@
 
       read(IOS_DATA, *) TRMasse
       read(IOS_DATA, *) Adim(28)  
+
+      read(IOS_DATA, *) FDBoussinesq
+      read(IOS_DATA, *) FDBoussRefTemp
+      read(IOS_DATA, *) Adim(29)
       
       close(IOS_DATA)
 
@@ -277,7 +284,8 @@
       call DataCheckOut
      &  (
      &  Stokes, FDElType, FDConvection, FDViscoel, FDViscoelModel, 
-     &  FDViscoelForm, FDGravity, FDCentrifugal, FDCoriolis, 
+     &  FDViscoelForm, FDGravity, FDBoussinesq, FDBoussRefTemp, 
+     &  FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce, Heat, HTElType, HTConvection,
      &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
@@ -299,7 +307,8 @@
       subroutine DataCheckOut
      &  (
      &  Stokes, FDElType, FDConvection, FDViscoel, FDViscoelModel, 
-     &  FDViscoelForm, FDGravity, FDCentrifugal, FDCoriolis, 
+     &  FDViscoelForm, FDGravity, FDBoussinesq, FDBoussRefTemp, 
+     &  FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce, Heat, HTElType, HTConvection,
      &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
@@ -320,6 +329,8 @@
       character(len=*), intent(in)                 :: FDViscoelModel
       character(len=*), intent(in)                 :: FDViscoelForm
       logical, intent(in)                          :: FDGravity
+      logical, intent(in)                          :: FDBoussinesq
+      double precision, intent(out)                :: FDBoussRefTemp
       logical, intent(in)                          :: FDCentrifugal
       logical, intent(in)                          :: FDCoriolis
       logical, intent(in)                          :: FDCapForce
@@ -486,7 +497,8 @@
       subroutine WriteDataLog
      &  (
      &  MD, Stokes, FDElType, FDConvection, FDViscoel, FDViscoelModel, 
-     &  FDViscoelForm, FDGravity, FDCentrifugal, FDCoriolis, 
+     &  FDViscoelForm, FDGravity, FDBoussinesq, FDBoussRefTemp, 
+     &  FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce, Heat, HTElType, HTConvection,
      &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
@@ -508,6 +520,8 @@
       character(len=*), intent(in)                 :: FDViscoelModel
       character(len=*), intent(in)                 :: FDViscoelForm 
       logical, intent(in)                          :: FDGravity
+      logical, intent(in)                          :: FDBoussinesq
+      double precision, intent(out)                :: FDBoussRefTemp
       logical, intent(in)                          :: FDCentrifugal
       logical, intent(in)                          :: FDCoriolis
       logical, intent(in)                          :: FDCapForce
@@ -643,6 +657,13 @@
          on_off = Bool2Char(FDGravity)
          write(IOS_LOG,'(a,1x,a,t61,a)')  
      &   "| Gravite                      : ", on_off,                "|"
+
+         on_off = Bool2Char(FDBoussinesq)
+         write(IOS_LOG,'(a,1x,a,t61,a)')  
+     &   "| Boussinesq                   : ", on_off,                "|"
+
+         write(IOS_LOG,'(a,e13.6,t61,a)') 
+     &   "|    temp. de ref.             : ", FDBoussRefTemp,        "|"
      
          on_off = Bool2Char(FDCentrifugal)
          write(IOS_LOG,'(a,1x,a,t61,a)')  
@@ -668,7 +689,6 @@
          write(IOS_LOG,'(a)') 
      &   '|                                                           |'
       endif 
-     
      
       if(Heat)then 
          on_off = Bool2Char(Heat)
@@ -844,7 +864,7 @@
      
          
       write(IOS_LOG,'(a)') 
-     &   "| COEFFICIENTS ADIMEIONNELS                                 |"
+     &   "| COEFFICIENTS ADIMENTIONNELS                               |"
      
       write(IOS_LOG,'(a)') 
      &   '| ---------------------------                               |'
@@ -866,6 +886,9 @@
          
       write(IOS_LOG,'(a,e13.6,t61,a)') 
      &   "| Gravite                      : ", Adim(6),               "|"
+
+      write(IOS_LOG,'(a,e13.6,t61,a)') 
+     &   "| force de Boussinesq          : ", Adim(29),              "|"
          
       write(IOS_LOG,'(a,e13.6,t61,a)') 
      &   "| force centrifuge             : ", Adim(7),               "|"

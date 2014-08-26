@@ -2,13 +2,6 @@
       use ConstantMod
       implicit none 
 !======================================================================!
-! LES CONSTANTES                                                       !
-!======================================================================!      
-      double precision, parameter, private      :: Re    =  1.0d0
-      double precision, parameter, private      :: Q     =  0.5d0
-      double precision, parameter, private      :: vTop  =  0.0d0  
-      double precision, parameter, private      :: UDeps        = 0.2d0    
-!======================================================================!
 ! LES INTERFACES (POLYMORPHISME)                                       !
 !======================================================================!
       interface Dirichlet
@@ -40,50 +33,58 @@
 
 ! CORPS DE LA FONCTION
 
-! ENTREE
-      if(tag == 33 ) then
+! COTES
+      if(tag == 6  .or. tag == 28 .or. tag == 15 .or.
+     &   tag == 23)then
          select case(var)
          case('U1')
-            ND   = 64.0d0*x(2)*(0.25-x(2))
-            flag = 1!0
-
+            ND   = 0.0d0
+            flag = 1
          case('U2')
-            ND = 0.0d0
-            flag = 0
-
+            ND   = (-x(1)**3.0d0 - 5.0d0*x(1) + 12.0d0)/6.0d0
+            flag = 1
          case('U3')
-            ND = 0.0d0
-            flag = 0
-
-         case('F1')
-!             ND = 2.0d0
-            if(x(2) > UDeps) then
-               ND =  1.0d0
-            elseif(x(2) < -UDeps) then
-               ND = 0.0d0
-            else
-               ND = 0.5d0*x(2)/UDeps + 0.5d0
-            endif
+            ND   = 0.0d0
             flag = 1
-            
-         case('F2')
-!             ND = 2.0d0
-            if(x(2) > UDeps) then
-               ND =  1.0d0
-            elseif(x(2) < -UDeps) then
-               ND = 0.0d0
-            else
-               ND = 0.5d0*x(2)/UDeps + 0.5d0
-            endif
-            flag = 1
-
          case('T')
-            ND = 1.0d0
+            ND   = x(1)
+            flag = 1 
+         end select
+      endif 
+
+! ENTREE
+      if(tag == 27)then
+         select case(var)
+         case('U1')
+            ND   = 0.0d0
             flag = 1
-            
-         case('L')
-            ND = 1.0d0
+         case('U2')
+            ND   = (-x(1)**3.0d0 - 5.0d0*x(1) + 12.0d0)/6.0d0
             flag = 1
+         case('U3')
+            ND   = 0.0d0
+            flag = 1
+         case('T')
+            ND   = x(1)
+            flag = 1 
+         end select
+      endif 
+
+! SORTIE
+      if(tag == 19)then
+         select case(var)
+         case('U1')
+            ND   = 0.0d0
+            flag = 1
+         case('U2')
+            ND   = (-x(1)**3.0d0 - 5.0d0*x(1) + 12.0d0)/6.0d0
+            flag = 0
+         case('U3')
+            ND   = 0.0d0
+            flag = 1
+         case('T')
+            ND   = x(1)
+            flag = 1 
          end select
       endif 
 
@@ -105,16 +106,6 @@
 ! INITIALISATION DES FLAGS
       flag = 0
       VD   = 0.0d0
-      
-! CORPS DE LA FONCTION
-      if(tag==24)then
-         select case(var)
-         case('H')
-            VD   = (/-x(2),x(1),0.0d0/)/0.01d0
-            flag = 1
-         end select
-      endif 
-      
       return
       end subroutine VectDirichlet     
 !======================================================================!
@@ -131,45 +122,14 @@
       
 ! CORPS DE LA FONCTION      
       select case(var)
-      case('U1')
-!          NIS = 1.0d-6
-         if(x(2)>=0.0d0)then 
-            NIS = 64.0d0*x(2)*(0.25-x(2))!1.0d-6!exp(x(1)+x(2)+x(3))
-         elseif(x(2)<0.0d0)then
-            NIS =  -192.0d0*x(2)*(0.25+x(2))
-         endif
-      case('U2')
-         NIS = 1.0d-6
-
-      case('U3')
-         NIS = 1.0d-6
-
       case('T')
-         NIS = 1.0d-6
-
-      case('F1')
-!          NIS = 2.0d0
-         if(x(2) > UDeps) then
-            NIS =  1.0d0
-         elseif(x(2) < -UDeps) then
-            NIS = 0.0d0
-         else
-            NIS = 0.5d0*x(2)/UDeps + 0.5d0
-         endif
-         
-      case('F2')
-!          NIS = 2.0d0
-         if(x(2) > UDeps) then
-            NIS =  1.0d0
-         elseif(x(2) < -UDeps) then
-            NIS = 0.0d0
-         else
-            NIS = 0.5d0*x(2)/UDeps + 0.5d0
-         endif
-         
-      case('L')
-         NIS = 1.0d0
-            
+         NIS = 0.0d0
+      case('U1')
+         NIS = 0.0d0
+      case('U2')
+         NIS = 0.0d0
+      case('U3')
+         NIS = 0.0d0
       case default
          NIS = 0.0d0
       end select
@@ -228,11 +188,6 @@
       flag = 0
       xT = x
 
-!       if(tag == 4)then
-!          flag = 1
-!          xT(1) = 0.0d0
-!       endif
-     
       return
       end subroutine PeriodicCondition
 !======================================================================!
@@ -315,20 +270,6 @@
       DirectionalCondition = 0.0d0
       N = (/0.0d0, 0.0d0, 0.0d0/)
 
-! CORPS DE LA FONCTION
-!       if(tag == 19 .or. tag == 27) then 
-!          DirectionalCondition = 0.0d0
-!          N = (/0.0d0, 1.0d0, 0.0d0/)
-!          flag = 1
-!       endif  
-
-!       if(tag == 15 .or. tag == 23) then 
-!          DirectionalCondition = 0.0d0
-!          N = (/0.0d0, 0.0d0, 1.0d0/)
-!          flag = 1
-!       endif 
-      
-      
       return
       end function DirectionalCondition
 !======================================================================!
@@ -451,7 +392,7 @@
       double precision, intent(in)              :: t
 
 ! RETOURNER LE VECTEUR FORCE GRAVITATIONNELLE
-      Gravity = (/0.0d0, 0.0d0, 0.0d0/)
+      Gravity = (/-1.0d0, 0.0d0, 0.0d0/)
 
       return
       end function Gravity
@@ -517,6 +458,11 @@
       case('FD_GAMMA')
          PQParam = 1.0d0
          PQType  = 'CONSTANT'  
+
+! COEFFICIENT DE DILATATION THERMIQUE
+      case( 'FD_ALPHA')
+         PQParam = 1.0d0
+         PQType  = 'CONSTANT' 
          
 ! CHALEUR SPECIFIQUE
       case('HT_CV')
@@ -562,19 +508,8 @@
 ! VARIABLES
       integer                                      :: i
       
-      
-      select case(trim(var))
-      case('U1')
-         do i = 1, N
-            UDV(i) = 64.0d0*x(2,i)*(0.25-x(2,i))
-         enddo
-      case('U2')
-         UDV(1:N) = 0.0d0
-
-      case('U3')
-         UDV(1:N) = 0.0d0
-      end select
-         
+      UDV = 0.0d0
+      return
       end subroutine
 !======================================================================!
 !                                                                      !

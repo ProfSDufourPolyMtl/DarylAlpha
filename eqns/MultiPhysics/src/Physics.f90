@@ -33,6 +33,9 @@
       
 ! TENSION SUPERFICIELLE
       type(PhysicalQuantity), dimension(:,:), pointer ::FD_GAMMA=>NULL()
+
+! COEFFICIENT DE DILATATION THERMIQUE
+      type(PhysicalQuantity), dimension(:,:), pointer ::FD_ALPHA=>NULL()
       
 ! ENERGIE/CHALEUR (FOURIER)
 ! CHALEUR SPECIFIQUE
@@ -95,6 +98,7 @@
       allocate(PD%FD_MU(nbFluid,nbDomain), stat=err)
       if(err==0) allocate(PD%FD_RHO(nbFluid,nbDomain), stat=err)  
       if(err==0) allocate(PD%FD_GAMMA(nbFluid,nbDomain), stat=err)
+      if(err==0) allocate(PD%FD_ALPHA(nbFluid,nbDomain), stat=err)
       
       if(err==0) allocate(PD%HT_CV(nbFluid,nbDomain), stat=err)
       if(err==0) allocate(PD%HT_CK(nbFluid,nbDomain), stat=err)
@@ -122,6 +126,9 @@
             
             PD%FD_GAMMA(Fluid,Domain)%PQType                = 'CONSTANT'
             PD%FD_GAMMA(Fluid,Domain)%PQParam(1:MAXPARAM)   = 1.0d0
+
+            PD%FD_ALPHA(Fluid,Domain)%PQType                = 'CONSTANT'
+            PD%FD_ALPHA(Fluid,Domain)%PQParam(1:MAXPARAM)   = 1.0d0
               
             PD%HT_CV(Fluid,Domain)%PQType                   = 'CONSTANT'
             PD%HT_CV(Fluid,Domain)%PQParam(1:MAXPARAM)      = 1.0d0
@@ -203,6 +210,11 @@
       case('FD_GAMMA')
          PD%FD_GAMMA(Fluid,Domain)%PQType    = trim(PQType)
          PD%FD_GAMMA(Fluid,Domain)%PQParam   = PQParam(1:MAXPARAM)
+
+! COEFFICIENT DE DILATATION THERMIQUE
+      case('FD_ALPHA')
+         PD%FD_ALPHA(Fluid,Domain)%PQType    = trim(PQType)
+         PD%FD_ALPHA(Fluid,Domain)%PQParam   = PQParam(1:MAXPARAM)
       
 ! CHALEUR SPECIFIQUE
       case('HT_CV')         
@@ -256,6 +268,7 @@
       deallocate(PD%FD_MU)
       deallocate(PD%FD_RHO)   
       deallocate(PD%FD_GAMMA)
+      deallocate(PD%FD_ALPHA)
       deallocate(PD%HT_CV)
       deallocate(PD%HT_CK)
       deallocate(PD%EM_MU)
@@ -264,6 +277,7 @@
       nullify(PD%FD_MU)
       nullify(PD%FD_RHO) 
       nullify(PD%FD_GAMMA)
+      nullify(PD%FD_ALPHA)
       nullify(PD%HT_CV)
       nullify(PD%HT_CK)
       nullify(PD%EM_MU)
@@ -792,6 +806,68 @@
       err = OK()
       return 
       end subroutine SurfaceTension
+!======================================================================!
+!                                                                      !
+!======================================================================!
+      subroutine ThermalExpansion(PD, n, Fluid, Domain, alphak, err)
+      implicit none
+! ARGUMENTS
+      type(PhysicsData), intent(inout)                :: PD
+      integer, intent(in)                             :: n
+      integer, intent(in)                             :: Fluid
+      integer, intent(in)                             :: Domain
+      double precision, dimension(:), intent(out)     :: alphak
+      integer, intent(out)                            :: err 
+
+! VARIABLE(S)
+      integer                                   :: k
+      character(len=CST_BUFFLEN)                :: from
+      
+! INITIALISATION
+      from  = 'ThermalExpansion'
+
+! VERIFICATION
+      if(.not. PD%INITIALIZED)then
+         err = FAILURE()
+         call WriteErrMessage(err, from)
+         return
+      endif
+      
+      if(Domain <= 0 .or. Fluid <= 0)then 
+         err = DOMAIN_ERR()
+         call WriteErrMessage(err, from)
+         return
+      endif
+
+      if(Domain > PD%nbDomain .or. Fluid > PD%nbFluid)then 
+         err = DOMAIN_ERR()
+         call WriteErrMessage(err, from)
+         return
+      endif
+      
+      if(Fluid <= 0 .and. PD%nbFluid > 0)then
+         err = DOMAIN_ERR()
+         call WriteErrMessage(err, from)
+         return
+      endif
+      
+! EVALUATION DE LA DILATATION THERMIQUE AU POINT DE GAUSS DESIRE
+      select case(trim(PD%FD_ALPHA(Fluid,Domain)%PQType))
+      case('CONSTANT')
+         do k = 1, n
+            alphak(k) = PD%FD_ALPHA(Fluid,Domain)%PQParam(1)
+         enddo 
+         err = OK()
+
+      case default 
+         err  = INVALID_ARG_ERR()
+         call WriteErrMessage(err, from)
+         return
+      end select
+
+      err = OK()
+      return 
+      end subroutine ThermalExpansion
 !======================================================================!
 !                                                                      !
 !======================================================================!
