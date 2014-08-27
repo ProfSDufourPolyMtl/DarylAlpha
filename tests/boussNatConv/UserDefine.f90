@@ -149,9 +149,9 @@
 ! CORPS DE LA FONCTION      
       select case(var)
       case('T')
-         NIS = 2.0d0*(1.0d0 - THot/T0)*x(1) + THot/T0
+         NIS =  1.0d0
       case('U1')
-         NIS = 0.0d0
+         NIS =  0.0d0
       case('U2')
          NIS = 0.0d0
       case('U3')
