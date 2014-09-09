@@ -5,7 +5,7 @@
 ! LES CONSTANTES                                                       !
 !======================================================================!      
       double precision                          :: T0 = 293.0d0
-      double precision                          :: THot = 294.0d0
+      double precision                          :: THot = 303.0d0
 !======================================================================!
 ! LES INTERFACES (POLYMORPHISME)                                       !
 !======================================================================!
@@ -49,7 +49,7 @@
          select case(var)
          case('T')
             ND   = 1.0d0 + OHRatio
-            flag = 1
+            flag = 2
          case('U1')
             ND   = 0.0d0
             flag = 1
@@ -67,7 +67,7 @@
          select case(var)
          case('T')
             ND   = 1.0d0 - OHRatio
-            flag = 1
+            flag = 2
          case('U1')
             ND   = 0.0d0
             flag = 1
@@ -113,6 +113,19 @@
             ND   = 0.0d0
             flag = 1
          end select
+      endif
+
+! ON FIXE LA PRESSION EN UN POINT
+
+      if(tag == 23)then
+         if(x(2) <= 1.0d-6 .and. x(1) <= 1.0d-6 .and. 
+     &      x(3) <= 1.0d-6)then
+            select case(var)
+            case('P')
+               ND = 0.0d0
+               flag = 1
+            end select
+         endif
       endif
       return
       end subroutine NodalDirichlet
