@@ -53,7 +53,7 @@
          select case(var)
          case('T')
             ND   = THot/T0
-            flag = 1
+            flag = 2
          case('U1')
             ND   = 0.0d0
             flag = 1
@@ -74,7 +74,7 @@
          select case(var)
          case('T')
             ND   = TCold/T0 
-            flag = 1
+            flag = 2
          case('U1')
             ND   = 0.0d0
             flag = 1
@@ -93,7 +93,7 @@
 
 ! MURS ISOLES
 
-      if(tag == 6  .or. tag == 28
+      if(tag == 6  .or. tag == 28 .or.
      &   tag == 23 .or. tag == 15)then
          select case(var)
          case('T')
@@ -112,6 +112,19 @@
             ND = 0.0d0
             flag = 0
          end select
+      endif
+
+! ON FIXE LA PRESSION EN UN POINT
+
+      if(tag == 27)then
+         if(x(2) <= 1.0d-6 .and. x(1) <= 1.0d-6 .and. 
+     &      x(3) <= 1.0d-6)then
+            select case(var)
+            case('P')
+               ND = 0.0d0
+               flag = 1
+            end select
+         endif
       endif
       return
       end subroutine NodalDirichlet
@@ -492,7 +505,7 @@
       case('FD_RHO')
          select case(fluid)
          case(1)
-            PQParam = 1.0d-1
+            PQParam = 5.0d-1
             PQType  = 'CONSTANT'
             
          case(2)
