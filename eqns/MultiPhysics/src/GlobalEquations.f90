@@ -35,6 +35,7 @@
      & (/'NS_MU           ',
      &   'NS_NU_T         ',
      &   'NS_RHO          ',
+     &   'NS_ALPHA        ',
      &   'GAMMA_U_12      ',
      &   'GAMMA_U_13      ',
      &   'GAMMA_U_23      ',
@@ -55,7 +56,6 @@
      &   'CURL_H_2        ',
      &   'CURL_H_3        ',
      &   'DIV_H           ',
-     &   '                ',
      &   '                ',
      &   '                ',
      &   '                ',
@@ -171,6 +171,7 @@
       logical                                      :: CapForce  =.false.
       logical                                      :: Lorentz   =.false.
       logical                                      :: ExtForce  =.false.
+      logical                                      :: Boussinesq=.false.
       
 ! ESPACE DE TRAVAIL 
       type(FDResiduWorkspace)                      :: RW
@@ -221,6 +222,8 @@
       double precision,dimension(:,:,:),pointer    :: dmuk      =>NULL()
       double precision,dimension(:,:),pointer      :: rhok      =>NULL()
       double precision,dimension(:,:),pointer      :: gammak    =>NULL()
+      double precision,dimension(:,:),pointer      :: alphak    =>NULL()
+      double precision                             :: BRefTemp  = 0.0d0
       
 ! TURBULENCE
       double precision,dimension(:),pointer        :: nuTurbk   =>NULL()
@@ -236,7 +239,8 @@
       double precision, dimension(:,:,:), pointer  ::CapForcek  =>NULL()
       
       double precision,dimension(:,:),pointer      :: ExtForcek =>NULL()
-      double precision,dimension(:,:,:),pointer    :: DExtForcek=>NULL()       
+      double precision,dimension(:,:,:),pointer    :: DExtForcek=>NULL()
+
       end type FluidDynData
 !======================================================================!
 !                                                                      !
@@ -512,6 +516,10 @@
 ! COEFFICIENT DE TENSION SUPERFICIELLE
                call PhysicalQuantity('FD_GAMMA',j,ElTag,PQType,PQParam)
                call PhysicsSet(PD,'FD_GAMMA',j,ElTag,PQType,PQParam,err)
+
+! COEFFICIENT DE DILATATION THERMIQUE
+               call PhysicalQuantity('FD_ALPHA',j,ElTag,PQType,PQParam)
+               call PhysicsSet(PD,'FD_ALPHA',j,ElTag,PQType,PQParam,err)
             
 ! CHALEUR SPECIFIQUE
                call PhysicalQuantity('HT_CV',j,ElTag,PQType,PQParam)
@@ -678,8 +686,8 @@
 !======================================================================!    
       subroutine FluidDynInitialize
      &  (
-     &  FD, SD, Convection, Viscoel, Gravity, Centrifugal, Coriolis, 
-     &  CapForce, Lorentz, ExtForce, err
+     &  FD, SD, Convection, Viscoel, Gravity, Centrifugal, Coriolis,
+     &  CapForce, Lorentz, ExtForce, Boussinesq, BRefTemp, err
      &  )
       implicit none 
 ! ARGUMENTS
@@ -693,6 +701,8 @@
       logical, intent(in)                          :: CapForce
       logical, intent(in)                          :: Lorentz
       logical, intent(in)                          :: ExtForce
+      logical, intent(in)                          :: Boussinesq
+      double precision, intent(in)                 :: BRefTemp
       integer, intent(out)                         :: err 
       
       
@@ -702,7 +712,7 @@
       character(len=CST_BUFFLEN)                   :: from 
       character(len=CST_BUFFLEN)                   :: message 
       character(len=CST_BUFFLEN)                   :: PhiType
-     
+
       from    = 'FluidDynInitialize'
       message = ''
 ! INITIALISATION
@@ -714,7 +724,8 @@
       FD%CapForce    = CapForce
       FD%Lorentz     = Lorentz
       FD%ExtForce    = ExtForce
-      
+      FD%Boussinesq  = Boussinesq
+      FD%BRefTemp    = BRefTemp
 ! ESPACE DE TRAVAIL 
       call FDResiduInitialize(FD%RW,err)
       
@@ -767,6 +778,7 @@
       if(err==0) allocate(FD%muk(MAXQUAD,idum), stat=err)
       if(err==0) allocate(FD%rhok(MAXQUAD,idum), stat=err)
       if(err==0) allocate(FD%gammak(MAXQUAD,idum), stat=err)
+      if(err==0) allocate(FD%alphak(MAXQUAD,idum), stat=err)
       if(err==0) allocate(FD%dmuk(MAXNBELDOF,MAXQUAD,idum), stat=err)
       
 ! TURBULENCE
@@ -855,6 +867,7 @@
       deallocate(FD%muk);              nullify(FD%muk)
       deallocate(FD%rhok);             nullify(FD%rhok)
       deallocate(FD%gammak);           nullify(FD%gammak)
+      deallocate(FD%alphak);           nullify(FD%alphak)
       deallocate(FD%dmuk);             nullify(FD%dmuk)
       
 ! TURBULENCE
@@ -1336,7 +1349,7 @@
      & 
      &  Stokes, 
      &  FDConvection, FDViscoel, FDGravity, FDCentrifugal, FDCoriolis, 
-     &  FDCapForce, FDLorentz, FDExtForce, 
+     &  FDCapForce, FDLorentz, FDExtForce, FDBoussinesq, FDBoussRefTemp,
      &  
      &  Heat, 
      &  HTConvection, HTViscDiss, HTJoule, HTExtForce, 
@@ -1371,6 +1384,8 @@
       logical, intent(in)                          :: FDCapForce
       logical, intent(in)                          :: FDLorentz
       logical, intent(in)                          :: FDExtForce
+      logical, intent(in)                          :: FDBoussinesq
+      double precision, intent(in)                 :: FDBoussRefTemp
       
       logical, intent(in)                          :: Heat
       logical, intent(in)                          :: HTConvection
@@ -1420,7 +1435,8 @@
       call FluidDynInitialize
      &  (
      &  MP%FD, MP%SD, FDConvection, FDViscoel, FDGravity, FDCentrifugal,  
-     &  FDCoriolis, FDCapForce, FDLorentz, FDExtForce, err
+     &  FDCoriolis, FDCapForce, FDLorentz, FDExtForce, FDBoussinesq, 
+     &  FDBoussRefTemp, err
      &  )
       if(err /= 0) return
 
@@ -3145,6 +3161,13 @@
      &      SD%PD, SD%nbQuad3D, i, ElTag, FD%rhok(:,i), err
      &      )
          endif
+
+         if(FD%Boussinesq)then 
+            call ThermalExpansion
+     &      (
+     &      SD%PD, SD%nbQuad3D, i, ElTag, FD%alphak(:,i), err
+     &      )
+         endif         
       
          if(SD%Stokes)then 
             call Viscosity 
@@ -3210,6 +3233,10 @@
          if(SD%Stokes .or. SD%Heat)then 
             call PseudoConcMerge(SD%nbQuad3D, TR%FHatk, idum, FD%rhok)
          endif 
+
+         if(FD%Boussinesq)then 
+            call PseudoConcMerge(SD%nbQuad3D, TR%FHatk, idum, FD%alphak)
+         endif
          
          if(SD%Stokes)then 
             call PseudoConcMerge(SD%nbQuad3D, TR%FHatk, idum, FD%muk)
@@ -3276,7 +3303,8 @@
       
 !----------------------------------------------------------------------!
 ! LES TERMES DE FORCES DEFINIES PAR L UTILISATEUR 
-! EVALUATION DE LA FORCE EN TOUT POINT DE GAUSS     
+! ELAVUATION DE LA FORCE EN TOUT POINT DE GAUSS     
+
       if(SD%Stokes .and. FD%ExtForce)then 
          call StokesExtForce
      &   (
@@ -3291,8 +3319,9 @@
          do i = 1, SD%nbQuad3D
             FD%Gravityk(1:3,i) = vddum
          enddo
+
       endif 
-             
+       
       if(SD%Heat .and. HT%ExtForce)then 
          call HeatExtForce
      &   (
@@ -3368,7 +3397,9 @@
      &   FD%BkGradPhiP, FD%nbPhiP, EM%BkPsiH, EM%BkCurlPsiH, EM%nbPsiH, 
      &   EM%Hk, EM%CurlHk, FD%muk(:,1), FD%dmuk(:,:,1), FD%nuTurbk, 
      &   FD%dnuTurbk, FD%rhok(:,1), EM%muk(:,1), EM%rhok(:,1), 
-     &   EM%drhok(:,:,1), FD%convection, SD%unsteady, SOLCj, time,  
+     &   EM%drhok(:,:,1), FD%convection, SD%unsteady, SOLCj, time,
+     &   FD%Boussinesq, HT%Tk, HT%PhiT, HT%nbPhiT, FD%BRefTemp, 
+     &   FD%alphak(:,1), 
      &   FD%ExtForce, FD%ExtForcek, FD%DExtForcek, FD%gravity, 
      &   FD%Gravityk, FD%centrifugal, FD%CapForce, FD%CapForcek, idum, 
      &   FD%coriolis, FD%lorentz, SD%Adim,  SD%nbQuad3D, SD%Quad3DK, 
@@ -3725,7 +3756,7 @@ CONTRAITES DE COURRANTS
       end subroutine Assembly       
 !======================================================================!
 !                                                                      !
-!======================================================================!
+!======================================================================!     
       subroutine WriteSolution
      &  (
      &  MP, filename, maxTimeStep, iterNb, time, SOL, err, restart
@@ -3826,7 +3857,7 @@ CONTRAITES DE COURRANTS
 
       open(unit=IOS_SOL, file=trim(filename_ext), action='write')
       write(IOS_SOL, '(i0)')      iterNb
-      
+
 ! LES DDLS
       nbDOF = getMeshNbDOF(MP%SD%MD, err)
       write(IOS_SOL, '(i0)') nbDOF

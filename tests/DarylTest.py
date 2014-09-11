@@ -66,11 +66,12 @@ def DarylTestMain():
 	NSProblem     = ['poisplan', 'poisplan_debit']
 	NSEquation    = ['problem' , 'problem']
 	
-	HTProblem     = ['heat'   , 'heatUnstdDiff', 'heatConvect']
-	HTEquation    = ['problem', 'problem'      , 'problem']
+	HTProblem     = ['heat'   , 'heatUnstdDiff', 'heatConvect', 'boussNatConv']
+	HTEquation    = ['problem', 'problem'      , 'problem'    , 'problem'     ]
 
 	TRProblem     = ['transport', 'hyperConvect', 'hyperMass', 'hyperUnstd', 'hyperConvectDG', 'hyperMassDG', 'hyperUnstdDG']
 	TREquation    = ['problem'  ,  'problem'    , 'problem'  , 'problem'   ,'problem'        , 'problem'    , 'problem']
+
 	
 	MXProblem     = ['ampere' , 'ampere_current']
 	MXEquation    = ['problem', 'problem'   ]

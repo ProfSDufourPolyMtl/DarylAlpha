@@ -28,6 +28,7 @@
       private                                         :: FDDConvectionU
       private                                         :: FDDViscous
       private                                         :: FDDLorentz
+      private                                         :: FDDBoussinesq
       contains
 !----------------------------------------------------------------------!
 !                          IMPLEMENTATION                              !
@@ -315,7 +316,7 @@
       integer                                   :: FINDEX       = 0
       integer                                   :: LINDEX       = 0
       integer                                   :: CINDEX       = 0
-      integer                                   :: UOffset      = 0 
+      integer                                   :: UOffset      = 0
 
 ! VERIFICATION
       if((.not. buildMat) .or. (.not. diff))then
@@ -1328,6 +1329,177 @@
 !======================================================================!
 !                                                                      !
 !======================================================================!
+      subroutine FDBoussinesq
+     &  (
+     &  RW, ED, PhiU, nbPhiU, PhiT, nbPhiT, Gravityk, Tk, BRefTemp,  
+     &  FDrhok, FDalphak, A, nbQuad, weight, jac, buildMat, diff, elMat, 
+     &  elRHS, err
+     &  )
+      implicit none 
+! ARGUMENT(S)
+      type(FDResiduWorkspace), intent(inout)          :: RW
+      type(ElementData), intent(in)                   :: ED
+      double precision, dimension(:,:), intent(in)    :: PhiU
+      integer, intent(in)                             :: nbPhiU
+      double precision, dimension(:,:), intent(in)    :: PhiT
+      integer, intent(in)                             :: nbPhiT
+      double precision, dimension(:), intent(in)      :: Tk
+      double precision, dimension(:,:), intent(in)    :: Gravityk
+      double precision, intent(in)                    :: BRefTemp
+      double precision, dimension(:), intent(in)      :: FDrhok
+      double precision, dimension(:), intent(in)      :: FDalphak
+      double precision, intent(in)                    :: A
+      integer, intent(in)                             :: nbQuad
+      double precision, dimension(:), intent(in)      :: weight
+      double precision, intent(in)                    :: jac
+      logical, intent(in)                             :: buildMat
+      logical, intent(in)                             :: diff
+      double precision, dimension(:,:), intent(inout) :: elMat
+      double precision, dimension(:), intent(inout)   :: elRHS
+      integer, intent(out)                            :: err 
+
+! VARIABLE(S)
+      integer                                   :: i            = 0
+      integer                                   :: k            = 0
+      integer                                   :: n            = 0
+      integer                                   :: FINDEX       = 0
+      integer                                   :: LINDEX       = 0
+      integer                                   :: CINDEX       = 0
+      integer                                   :: UOffset      = 0
+      integer                                   :: ELDOF        = 0
+      double precision                          :: norm1
+      double precision                          :: normInf
+
+! INITIALISATION
+      ELDOF   = getVarNBELDOF(ED,'', err)
+      UOffset = getElVarOffset(ED,'U1',err)
+
+! VERIFICATION
+      norm1 = 0.0d0
+      do k = 1, nbQuad
+         norm1 = norm1 
+     &         + ABS(Gravityk(1,k))
+     &         + ABS(Gravityk(2,k))
+     &         + ABS(Gravityk(3,k))
+      enddo
+      if(norm1 == 0.0d0)then
+         err = OK()
+         return
+      endif
+
+! CONSTRUCTION dU TERME DE FORCE EXTERNE
+      RW%RESIDU(1:3*nbPhiU) = 0.0d0
+
+      do k = 1, nbQuad
+         do i =1, 3
+            FINDEX = (i-1)*nbPhiU + 1
+            LINDEX = (i-1)*nbPhiU + nbPhiU
+
+            RW%RESIDU(FINDEX:LINDEX) = 
+     &      RW%RESIDU(FINDEX:LINDEX) -
+     &      (Tk(k) - BRefTemp)*FDrhok(k)*FDalphak(k)*Gravityk(i,k)*
+     &      weight(k)*PhiU(1:nbPhiU,k)
+         enddo
+      enddo
+      RW%RESIDU(1:3*nbPhiU) = RW%RESIDU(1:3*nbPhiU)*ABS(jac)*A
+      
+      FINDEX = UOffset + 1
+      LINDEX = UOffset + 3*nbPhiU
+      elRHS(FINDEX:LINDEX)  = elRHS(FINDEX:LINDEX) 
+     &                      + RW%RESIDU(1:3*nbPhiU)
+
+! TERME ADDITIONNEL POUR LA DERIVEE DE GATEAUX
+      call FDDBoussinesq
+     &  (
+     &  RW, ED, PhiU, nbPhiU, PhiT, nbPhiT, Gravityk, FDrhok,  
+     &  FDalphak, A, nbQuad, weight, jac, buildMat, diff, elMat, err
+     &  )
+
+      err = OK()
+      return
+      end subroutine FDBoussinesq
+!======================================================================!
+!                                                                      !
+!======================================================================!
+      subroutine FDDBoussinesq
+     &  (
+     &  RW, ED, PhiU, nbPhiU, PhiT, nbPhiT, Gravityk, FDrhok,  
+     &  FDalphak, A, nbQuad, weight, jac, buildMat, diff, elMat, err
+     &  )
+      implicit none 
+! ARGUMENT(S)
+      type(FDResiduWorkspace), intent(inout)          :: RW
+      type(ElementData), intent(in)                   :: ED
+      double precision, dimension(:,:), intent(in)    :: PhiU
+      integer, intent(in)                             :: nbPhiU
+      double precision, dimension(:,:), intent(in)    :: PhiT
+      integer, intent(in)                             :: nbPhiT
+      double precision, dimension(:,:), intent(in)    :: Gravityk
+      double precision, dimension(:), intent(in)      :: FDrhok
+      double precision, dimension(:), intent(in)      :: FDalphak
+      double precision, intent(in)                    :: A
+      integer, intent(in)                             :: nbQuad
+      double precision, dimension(:), intent(in)      :: weight
+      double precision, intent(in)                    :: jac
+      logical, intent(in)                             :: buildMat
+      logical, intent(in)                             :: diff
+      double precision, dimension(:,:), intent(inout) :: elMat
+      integer, intent(out)                            :: err 
+
+! VARIABLE(S)
+      integer                                   :: i            = 0
+      integer                                   :: k            = 0
+      integer                                   :: n            = 0
+      integer                                   :: FINDEX       = 0
+      integer                                   :: LINDEX       = 0
+      integer                                   :: CINDEX       = 0
+      integer                                   :: TOffset      = 0
+      integer                                   :: UOffset      = 0
+
+! VERIFICATION 
+      if((.not. buildMat) .or. (.not. diff))then 
+         err = OK()
+         return
+      endif
+
+! INITIALISATION
+      TOffset = getElVarOffset(ED,'T',err)
+      UOffset = getElVarOffset(ED,'U1',err)
+
+! CALCUL DU RW%RESIDU 
+      FINDEX = TOffset + 1
+      LINDEX = TOffset + nbPhiT
+
+      do n = 1, nbPhiT
+         call DZEROS(nbPhiT, RW%RESIDU(1:nbPhiT))
+! INTEGRATION
+         do k = 1, nbQuad
+!RW%RESIDU i
+            do i =1, 3
+               RW%RESIDU(1:nbPhiT) = 
+     &         RW%RESIDU(1:nbPhiT) +
+     &      PhiT(n,k)*FDrhok(k)*FDalphak(k)*Gravityk(i,k)*
+     &      weight(k)*PhiU(1:nbPhiU,k)
+            enddo
+         enddo
+         RW%RESIDU(1:nbPhiT) = 
+     &   RW%RESIDU(1:nbPhiT)*ABS(jac)*A
+
+! AJOUT A LA MATRICE ELEMENTAIRE
+         do i = 1, 3
+            CINDEX = (i-1)*nbPhiU + UOffset + n
+            elMat(FINDEX:LINDEX, CINDEX) = 
+     &      elMat(FINDEX:LINDEX, CINDEX) +
+     &      RW%RESIDU(1:nbPhiT)
+         enddo
+      enddo
+
+      err = OK()
+      return
+      end subroutine FDDBoussinesq
+!======================================================================!
+!                                                                      !
+!======================================================================!
       subroutine FDCapillaryForce
      &  (
      &  RW, ED, PhiU, nbPhiU, CapForcek, A, nbQuad, weight, jac, 
@@ -1649,7 +1821,7 @@
          LINDEX = UOffset + 3*nbPhiU
          CINDEX = HOffset + n
          elMat(FINDEX:LINDEX, CINDEX) = elMat(FINDEX:LINDEX, CINDEX) 
-     &                               + RW%RESIDU(1:3*nbPhiU)
+     &                                + RW%RESIDU(1:3*nbPhiU)
       enddo
          
       err = OK()
@@ -1658,4 +1830,5 @@
 !======================================================================!
 !                                                                      !
 !======================================================================! 
+
       end module FluidDynResiduMod

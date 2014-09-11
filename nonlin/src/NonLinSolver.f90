@@ -172,6 +172,8 @@
       character(len=16)                            :: FDViscoelModel
       character(len=16)                            :: FDViscoelForm
       logical                                      :: FDGravity
+      logical                                      :: FDBoussinesq
+      double precision                             :: FDBoussRefTemp
       logical                                      :: FDCentrifugal
       logical                                      :: FDCoriolis
       logical                                      :: FDCapForce
@@ -286,7 +288,8 @@
       call ReadDataFile
      &  (
      &  Stokes, FDElType, FDConvection, FDViscoel, FDViscoelModel, 
-     &  FDViscoelForm, FDGravity, FDCentrifugal, FDCoriolis, 
+     &  FDViscoelForm, FDGravity, FDBoussinesq, FDBoussRefTemp, 
+     &  FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce, Heat, HTElType, HTConvection,
      &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
@@ -440,7 +443,7 @@
      & 
      &  Stokes, 
      &  FDConvection, FDViscoel, FDGravity, FDCentrifugal, FDCoriolis, 
-     &  FDCapForce, FDLorentz, FDExtForce, 
+     &  FDCapForce, FDLorentz, FDExtForce, FDBoussinesq, FDBoussRefTemp, 
      &  
      &  Heat, 
      &  HTConvection, HTViscDiss, HTJoule, HTExtForce, 
@@ -543,7 +546,8 @@
       call WriteDataLog
      &  (
      &  NLS%MD, Stokes, FDElType, FDConvection, FDViscoel, 
-     &  FDViscoelModel, FDViscoelForm, FDGravity, FDCentrifugal,  
+     &  FDViscoelModel, FDViscoelForm, FDGravity, FDBoussinesq, 
+     &  FDBoussRefTemp, FDCentrifugal,  
      &  FDCoriolis, FDCapForce, FDLorentz, FDExtForce, Heat, HTElType, 
      &  HTConvection, HTViscDiss, HTJoule, HTExtForce, Transport, 
      &  TRElType, TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, 

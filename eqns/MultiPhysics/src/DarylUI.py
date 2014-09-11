@@ -194,6 +194,10 @@ class DarylDisplay:
 		self.TR_Masse           = dataFile.readline().replace ( "\n", "" )
 		self.A28                = dataFile.readline().replace ( "\n", "" )
 
+		self.FD_Boussinesq      = dataFile.readline().replace ( "\n", "" )
+		self.FD_BoussRefTemp    = dataFile.readline().replace ( "\n", "" )
+		self.A29                = dataFile.readline().replace ( "\n", "" )
+
 # IMPRESSION DU FICHIER DATA
 	def printDataFile(self):
 		if(self.dataFilename == ''):
@@ -330,6 +334,11 @@ class DarylDisplay:
 
 		dataFile.write(self.TR_Masse.strip().upper()+'\n')
 		dataFile.write(self.A28.strip().upper()+'\n')
+
+		dataFile.write(self.FD_Boussinesq.strip().upper()+'\n')
+		dataFile.write(self.FD_BoussRefTemp.strip().upper()+'\n')
+		dataFile.write(self.A29.strip().upper()+'\n')
+
 		dataFile.close()
 			
 # IMPRESSION D'UN FICHIER DATA AVEC LES OPTIONS PAR DEFAUT
@@ -354,6 +363,9 @@ class DarylDisplay:
 		self.FD_Gravity_CheckBox=urwid.CheckBox("   Gravite", self.FD_Gravity.upper()=='.TRUE.', False, on_state_change=self.set_FD_Gravity_event)
 		self.FD_Gravity_CheckBox=urwid.AttrWrap(self.FD_Gravity_CheckBox, 'checkbox', 'checkbox')
 		
+		self.FD_Boussinesq_CheckBox=urwid.CheckBox("      Boussinesq", self.FD_Boussinesq.upper()=='.TRUE.', False, on_state_change=self.set_FD_Boussinesq_event)
+		self.FD_Boussinesq_CheckBox=urwid.AttrWrap(self.FD_Boussinesq_CheckBox, 'checkbox', 'checkbox')
+
 		self.FD_Centrifugal_CheckBox=urwid.CheckBox("   Force centrifuge", self.FD_Centrifugal.upper()=='.TRUE.', False, on_state_change=self.set_FD_Centrifugal_event)
 		self.FD_Centrifugal_CheckBox=urwid.AttrWrap(self.FD_Centrifugal_CheckBox, 'checkbox', 'checkbox')
 		
@@ -373,7 +385,8 @@ class DarylDisplay:
 		self.FD_Stokes_CheckBox, 
 		self.FD_Convection_CheckBox, 
 		#self.FD_Viscoel_CheckBox, 
-		self.FD_Gravity_CheckBox, 
+		self.FD_Gravity_CheckBox,
+		self.FD_Boussinesq_CheckBox, 
 		self.FD_Centrifugal_CheckBox, 
 		self.FD_Coriolis_CheckBox, 
 		self.FD_CapForce_CheckBox, 
@@ -406,7 +419,7 @@ class DarylDisplay:
 		focus_item=0)
 		
 		
-# EQUATION DE LA CHALEUR
+# EQUATION DE TRANSPORT
 		self.TR_EquatioFD_CheckBox=urwid.CheckBox("Transport / Hyperbolique", self.TR_Transport.upper()=='.TRUE.', False, on_state_change=self.set_TR_EquatioFD_event)
 		self.TR_EquatioFD_CheckBox=urwid.AttrWrap(self.TR_EquatioFD_CheckBox, 'checkbox', 'checkbox')
 		
@@ -466,7 +479,13 @@ class DarylDisplay:
 			self.FD_Gravity = '.TRUE.'
 		else:
 			self.FD_Gravity = '.FALSE.'
-			
+	
+	def set_FD_Boussinesq_event(self, rb, state):
+		if state:
+			self.FD_Boussinesq = '.TRUE.'
+		else:
+			self.FD_Boussinesq = '.FALSE.'		
+	
 	def set_FD_Centrifugal_event(self, rb, state):
 		if state:
 			self.FD_Centrifugal = '.TRUE.'	
@@ -644,9 +663,9 @@ class DarylDisplay:
 # OPTIONS DES EQUATIONS
 	def Equations_Options_Settings(self):
 # EQUATIONS DE NAVIER-STOKES
+		FD_BoussRefTemp = self.create_edit("Approx. de Boussinesq temp. de ref.     : ", self.FD_BoussRefTemp, self.edit_FD_BoussRefTemp_event)
 
 # EQUATION DE LA CHALEUR
-
 
 # EQUATION DE TRANSPORT
 		TRSUPG   = []
@@ -680,13 +699,17 @@ class DarylDisplay:
 		
 		EM_eps = self.create_edit("    eps : ", self.EM_eps, self.edit_EM_eps_event)
 		
+		pile1 = urwid.Pile([FD_BoussRefTemp],focus_item=0)
 		pile3 = urwid.Pile([StabTitle, self.TR_SUPG_CheckBox, BlankTitle, DGTitle, self.TR_DG_CheckBox, BlankTitle, self.TR_DG_SL_CheckBox, self.TR_DG_SL_Type1, BlankTitle, ParamTitle, TR_eps, TR_DIFFTOL, TR_NbFluid, BlankTitle, TR_Recovery, SLF, DLF, QF, MR, DL2P], focus_item=4)
 		pile4 = urwid.Pile([self.EM_Mixte_CheckBox, BlankTitle, self.EM_Regularisee_CheckBox, EM_eps], focus_item=0)
 		
-		output = urwid.Columns([Blank, Blank, pile3, pile4], 0, focus_column=2)
+		output = urwid.Columns([pile1, Blank, pile3, pile4], 0, focus_column=0)
 		return output
 		
 # GESTION DES EVENEMENTS
+	def edit_FD_BoussRefTemp_event(self, w, text):
+                self.FD_BoussRefTemp = text
+
 	def set_TR_SUPG_event(self, rb, state):
 		if state:
 			self.TR_SUPG = '.true.'
@@ -749,6 +772,7 @@ class DarylDisplay:
 		A4  = self.create_edit("div(mu_T gamma(U))    : ", self.A4, self.edit_A4_event)
 		A5  = self.create_edit("grad(P)               : ", self.A5, self.edit_A5_event)               
 		A6  = self.create_edit("force de gravite      : ", self.A6, self.edit_A6_event)
+		A29  = self.create_edit("force de Boussinesq   : ", self.A29, self.edit_A29_event)
 		A7  = self.create_edit("force centrifuge      : ", self.A7, self.edit_A7_event)
 		A8  = self.create_edit("force de Coriolis     : ", self.A8, self.edit_A8_event)
 		A9  = self.create_edit("force capillaire      : ", self.A9, self.edit_A9_event)
@@ -762,7 +786,8 @@ class DarylDisplay:
 		A3, 
 		A4,
 		A5, 
-		A6, 
+		A6,
+		A29, 
 		A7, 
 		A8,
 		A9, 
@@ -906,9 +931,11 @@ class DarylDisplay:
                 
 	def edit_A28_event(self, w, text):
                 self.A28 = text        
-                
 
-		
+	def edit_A29_event(self, w, text):
+                self.A29 = text
+                
+                
 # ACTIVATION DE L'INTEGRATION EN TEMPS ET CHOIS DES SCHEMAS
 	def Unsteady_Settings(self):
 		TIMESCHEME    = []
@@ -1427,6 +1454,10 @@ class DarylDisplay:
 		self.DGmaxIter          = '100'
 		
 		self.PrecDeg            = '5'
+
+		self.FD_Boussinesq      = '.FALSE.'
+		self.FD_BoussRefTemp    = '1.0d0'
+		self.A29                = '1.0d0'		
 		
 		
 #======================================================================#

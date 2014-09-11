@@ -22,7 +22,8 @@
      &   RW, ED, U, dUdt, PhiU, BkGradPhiU, nbPhiU,  Uk, dUkDt, GradUk, 
      &   GammaUk, P, PhiP, BkGradPhiP, nbPhiP, BkPsiH, BkCurlPsiH, 
      &   nbPsiH, Hk, CurlHk, FDmuk, dFDmuk, FDnuTk, dFDnuTk, FDrhok,  
-     &   EMmuk, EMrhok, dEMrhok, convectionU, unsteady, Cj, time, 
+     &   EMmuk, EMrhok, dEMrhok, convectionU, unsteady, Cj, time,
+     &   Boussinesq, Tk, PhiT, nbPhiT, BRefTemp, FDalphak,   
      &   ExtForce, Forcek, DForcek, gravity, Gravityk, centrifugal, 
      &   CapForce, CapForcek, nbCap, coriolis, lorentz, Adim, nbQuad, 
      &   Quad, Weight, jac, elDim, buildmat, diff, elMat, elRHS, err
@@ -61,7 +62,13 @@
       logical, intent(in)                             :: unsteady
       double precision, intent(in)                    :: Cj
       double precision, intent(in)                    :: time
+      logical, intent(in)                             :: Boussinesq      
       logical, intent(in)                             :: ExtForce
+      double precision, dimension(:), intent(in)      :: Tk
+      double precision, dimension(:,:), intent(in)    :: PhiT
+      integer, intent(in)                             :: nbPhiT
+      double precision, intent(in)                    :: BRefTemp
+      double precision, dimension(:), intent(in)      :: FDalphak
       double precision, dimension(:,:), intent(in)    :: Forcek
       double precision, dimension(:,:,:), intent(in)  :: DForcek
       logical, intent(in)                             :: gravity 
@@ -130,6 +137,15 @@
      &   RW, ED, PhiU, nbPhiU, Gravityk, FDrhok, Adim(6), nbQuad, 
      &   Weight, jac, buildmat, diff, elMat, elRHS, err
      &   )
+! APPROXIMATION DE BOUSSINESQ
+         if(Boussinesq)then
+                call FDBoussinesq
+     &     (
+     &     RW, ED, PhiU, nbPhiU, PhiT, nbPhiT, Gravityk, Tk, BRefTemp, 
+     &     FDrhok, FDalphak, Adim(29), nbQuad, Weight, jac, buildmat, 
+     &     diff, elMat, elRHS, err
+     &     )
+         endif  
       endif
       
 ! FORCE CENTRIFUGE
@@ -172,7 +188,6 @@
      &   )
       endif
 
-
 ! EVALUATION DES POINTS DE GAUSS SUR L'ELEMENT COURANT
       if(ExtForce)then
          call FDForce
@@ -181,8 +196,6 @@
      &   Weight, jac, buildmat, diff, elMat, elRHS, err
      &   )
       endif
-      
-
 
       err = OK()
       return
