@@ -319,4 +319,17 @@
 !======================================================================!
 !                                                                      !
 !======================================================================!
+      subroutine getPseudoConcPCMaxMin(FMAX, FMIN)
+! ARGUMENTS
+      double precision, intent(inout)        :: FMAX 
+      double precision, intent(inout)        :: FMIN
+
+      FMAX = PCMAX 
+      FMIN = PCMIN 
+
+      return
+      end subroutine getPseudoConcPCMaxMin
+!======================================================================!
+!                                                                      !
+!======================================================================!
       end module MultiphaseMod

@@ -518,7 +518,12 @@
       case('FD_GAMMA')
          PQParam = 1.0d0
          PQType  = 'CONSTANT'  
-         
+
+! COEFFICIENT DE DILATATION THERMIQUE
+      case( 'FD_ALPHA')
+         PQParam = 1.0d0
+         PQType  = 'CONSTANT' 
+                  
 ! CHALEUR SPECIFIQUE
       case('HT_CV')
          PQParam = 1.0d0
@@ -577,6 +582,32 @@
       end select
          
       end subroutine
+!======================================================================!
+!                                                                      !
+!======================================================================!
+      integer function getnbInflowTag(err)
+      implicit none
+      integer, intent(out)                            :: err
+
+      getnbInflowTag = 1
+
+      end function getnbInflowTag
+!======================================================================!
+!                                                                      !
+!======================================================================!
+      subroutine getInflowTag(inflowTag, nbInflowTag, err)
+      implicit none
+      integer, dimension(:), intent(inout)            :: inflowTag
+      integer, intent(in)                             :: nbInflowTag
+      integer, intent(out)                            :: err
+
+! VARIABLES
+! ATTENTION : LE DERNIER INFLOW TAG EST TOUJOURS A -10, CA EVITE DE  
+!             FAIRE LA GESTION ENTRE VECTEUR ET SCALAIRE
+      inflowTag(1) = 6
+      inflowTag(2) = -10
+ 
+      end subroutine getInflowTag
 !======================================================================!
 !                                                                      !
 !======================================================================!

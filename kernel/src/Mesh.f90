@@ -1001,7 +1001,6 @@
      &            trim(MD%Var(ID)%name), MD%coord(:,i+offSet),SolInit
      &            )
                   SOL(MD%Var(ID)%numbr(i)) = SolInit
-
             else
                if(MD%Var(ID)%numbr(i)<=MD%nbUnknown .or. 
      &            MD%nbNodeTag(i)==0)then 
@@ -1028,7 +1027,7 @@
             SOL(MD%Inumbr(i)) = 1.0d-6
          enddo
       endif
-      
+
       err = OK()
       return
       end subroutine SetInitialSolution
@@ -5507,16 +5506,20 @@
       logical                                   :: ldum
 
 ! CHERCHE LE TYPE D'INTERPOLANT DE TAU ET F
-      InterpTypeF   = getVarInterpType(ED, 'F', err)
-      InterpTypeTau = getVarInterpType(ED, 'T11', err)
+      InterpTypeF   = getVarInterpType(ED, 'F1', err)
+
+! A VOIR #$@#$@#%$@#%#$%@$#%#$%@#$
+!       InterpTypeTau = getVarInterpType(ED, 'T11', err)
 
 ! CHERCHE LES INFORMATIONS SUR L'ELEMENT DE REFERENCE
       nbElVert = getElNbVert(ED,err)
       nbElEdge = getElNbEdge(ED,err)
 
       ldum = .false.
-      if(InterpTypeF=='P2LAGRDG' .OR. InterpTypeTau=='P2LAGRDG') 
-     &   ldum = .true.
+      ! A VOIR #$@#$@#%$@#%#$%@$#%#$%@#$
+!       if(InterpTypeF=='P2LAGRDG' .OR. InterpTypeTau=='P2LAGRDG') 
+!      &   ldum = .true.
+      if(InterpTypeF=='P2LAGRDG') ldum = .true.
 
 ! ALLOCATION DES TABLES
       if(ldum)then 
@@ -5639,8 +5642,10 @@
       elNbEdge     = getElNbEdge(ED, err)
       elNbFace     = getElNbFace(ED, err)
 
-      InterpTypeF   = getVarInterpType(ED, 'F', err)
-      InterpTypeTau = getVarInterpType(ED, 'T11', err)
+      InterpTypeF   = getVarInterpType(ED, 'F1', err)
+      ! A VOIR #$%$#%#$%@#%#@$%#$
+
+!       InterpTypeTau = getVarInterpType(ED, 'T11', err)
 
 ! CALCUL DU OFFSET AU SEIN DE LA CONNECTIVITE POUR UN ELEMENT
 ! ATTENTION : -POUR LA RENUMEROTATION, ON DOIT AJOUTER 1 PUISQUE ON L 
@@ -5651,11 +5656,12 @@
 !              COMPOSANTE DE TAU (TAU33) POUR CREER LA TABLE DE 
 !              CORRESPONDANCE. DE TOUTE MANIERE, LES COMPOSANTES ONT LE 
 !              MEME NOMBRE DE DDL
-      if(InterpTypeF>=InterpTypeTau)then
-         elOffSet = getVarElNbNode(MD%ED,'',err) + 1
-      else
+! A VOIR #$%$#%#$%@#%#@$%#$
+!       if(InterpTypeF>=InterpTypeTau)then
+!          elOffSet = getVarElNbNode(MD%ED,'',err) + 1
+!       else
          elOffSet = getVarElNbNode(MD%ED,'',err) + 1 
-      endif
+!       endif
 ! ET S'ASSURER QUE P2 PEUT ETRE BIEN CALCULE QUI A ASSEZ DE NOEUDS (SOMMET ET ARRETE)
 ! IL FAUT CHOISIR LE OFFSET DE SORTE QU'IL COMMENCE AU PLUS RICHE
 ! APRES DANS LA FONCTION GETFLUXTABLE, ON AJUSTE LE OFFSET POUR L'AUTRE
@@ -5817,10 +5823,6 @@
 
       enddo
 
-!       do i = 1 , size(MD%FT%faceNumP,1)
-!       write(933,*) MD%FT%faceNumP(i,1), ' ', MD%FT%faceNumP(i,2), ' ',
-!      &             MD%FT%faceNumP(i,3), ' ', MD%FT%faceNumP(i,4)
-!       enddo
 !  DESALLOCATION DES TABLES
       if(associated(ElFCoordCur)) deallocate(ElFCoordCur)
       if(associated(ElFCoordAss)) deallocate(ElFCoordAss)
@@ -5920,6 +5922,28 @@
       err = OK()
       return
       end subroutine getMeshTagFace 
+!======================================================================!
+!                                                                      !
+!======================================================================!
+      logical function getMeshIsP2DG(MD, err)
+      implicit none 
+! ARGUMENTS
+      type(MeshData), intent(in)                :: MD
+      integer, intent(out)                      :: err 
+      
+!VERIFICATION
+      if(.not. MD%INITIALIZED)then
+         getMeshIsP2DG = .false.
+         err = FAILURE()
+         call WriteErrMessage(err, 'getMeshDirCndTag')
+         return 
+      endif
+
+      getMeshIsP2DG = MD%FT%isP2
+
+      err = OK()
+      return
+      end function getMeshIsP2DG  
 !======================================================================!
 !                                                                      !
 !======================================================================!

@@ -1771,7 +1771,7 @@
 ! CONSTRUCTION DU GRAPHE ELEMENTAIRE
       call TETRAGraph(ED, err)
       if(err /= OK()) return 
-      
+
 ! INITIALISATION      
       ED%ElNbNode   = 4
       ED%nbVertNode = 1
@@ -1783,6 +1783,12 @@
       select case(trim(FElType))
       case('P2')
          if(DG)then 
+            ED%ElNbNode   = 10
+            ED%nbVertNode = 1
+            ED%nbEdgeNode = 1
+            ED%nbFaceNode = 0
+            ED%nbIntNode  = 0
+            
             ED%ElNbDNode   = 10
             ED%nbVertDNode = 1
             ED%nbEdgeDNode = 1

@@ -107,7 +107,8 @@
       subroutine TRTransportF
      &  (
      &  RW, ED, PhiU, nbPhiU, Uk, F, PhiF, GradPhiF, nbPhiF, GradFk, 
-     &  id, A, nbQuad, weight, jac, buildMat, diff, elMat, elRHS, err
+     &  id, A, nbQuad, weight, jac, buildMat, diff, elMat, elRHS, DG,
+     &  err
      &  )
       implicit none 
 ! ARGUMENT(S)
@@ -130,6 +131,7 @@
       logical, intent(in)                             :: diff
       double precision, dimension(:,:), intent(inout) :: elMat
       double precision, dimension(:), intent(inout)   :: elRHS
+      logical, intent(in)                             :: DG 
       integer, intent(out)                            :: err 
 
 
@@ -153,6 +155,7 @@
          call WriteErrMessage(err,'TRTransportF')
          return
       endif      
+      if(DG) FOffset = 0
 
 ! CALCUL dU RW%RESIDU DE L'EQUATION DE TRANSPORT U*Gard(F)*PhiF
       do n = 1, nbPhiF
@@ -167,6 +170,7 @@
      &       Uk(3,k)*GradPhiF(n,3,k) 
      &      )*weight(k)*PhiF(1:nbPhiF,k)
          enddo
+
          RW%RESIDU(1:nbPhiF)=RW%RESIDU(1:nbPhiF)*ABS(jac)*A
 
 ! AJOUT A LA MATRICE ELEMENTAIRE
@@ -189,7 +193,7 @@
       call TRDTransportF
      &  (
      &  RW, ED, PhiU, nbPhiU, PhiF, nbPhiF, GradFk, id, A, nbQuad,  
-     &  weight, jac, buildMat, diff, elMat, err
+     &  weight, jac, buildMat, diff, elMat, DG, err
      &  )
 
       err = OK()
@@ -201,11 +205,11 @@
       subroutine TRDTransportF
      &  (
      &  RW, ED, PhiU, nbPhiU, PhiF, nbPhiF, GradFk, id, A, nbQuad,  
-     &  weight, jac, buildMat, diff, elMat, err
+     &  weight, jac, buildMat, diff, elMat, DG, err
      &  )
       implicit none 
 ! ARGUMENT(S)
-      type(TRResiduWorkspace), intent(inout)         :: RW
+      type(TRResiduWorkspace), intent(inout)          :: RW
       type(ElementData), intent(in)                   :: ED
       double precision, dimension(:,:), intent(in)    :: PhiU
       integer, intent(in)                             :: nbPhiU
@@ -220,6 +224,7 @@
       logical, intent(in)                             :: buildMat
       logical, intent(in)                             :: diff
       double precision, dimension(:,:), intent(inout) :: elMat
+      logical, intent(in)                             :: DG
       integer, intent(out)                            :: err 
 
 ! VARIABLE(S)
@@ -251,7 +256,8 @@
          return
       endif
       UOffset = getElVarOffset(ED,'U1',err)
-      
+            
+      if(DG) FOffset = 0
 
 ! CALCUL dU RW%RESIDU DE LA DERIVEE DE L'EQUATION DE TRANSPORT
 ! D(U*Gard(F)*PhiF)/dU
@@ -293,7 +299,7 @@
       subroutine TRTimeMassF
      &  (
      &  RW, ED, dFdt, PhiF, nbPhiF, id, Cj, A, nbQuad, weight, jac,
-     &  buildMat, diff, elMat, elRHS, err
+     &  buildMat, diff, elMat, elRHS, DG, err
      &  )
       implicit none 
 ! ARGUMENT(S)
@@ -312,6 +318,7 @@
       logical, intent(in)                             :: diff
       double precision, dimension(:,:), intent(inout) :: elMat
       double precision, dimension(:), intent(inout)   :: elRHS
+      logical, intent(in)                             :: DG 
       integer, intent(out)                            :: err 
 
 ! VARIABLE(S)
@@ -334,6 +341,8 @@
          call WriteErrMessage(err,'TRMassF')
          return
       endif
+      
+      if(DG) FOffset = 0
 
 ! CONSTRUCTION dU TERME DE MASSE
       do n = 1, nbPhiF
@@ -375,7 +384,7 @@
      &  (
      &  RW, ED, PhiU, nbPhiU, UNI, F, GradPhiF, nbPhiF, id, Uk, GradFk, 
      &  A, nbQuad, weight, jac, elDim, buildMat, diff, elMat, elRHS, 
-     &  err
+     &  DG, err
      &  )
       implicit none 
 ! ARGUMENT(S)
@@ -399,7 +408,7 @@
       logical, intent(in)                             :: diff
       double precision, dimension(:,:), intent(inout) :: elMat
       double precision, dimension(:), intent(inout)   :: elRHS
-      
+      logical, intent(in)                             :: DG 
       integer, intent(out)                            :: err
 
 ! VARIABLE(S)
@@ -429,6 +438,7 @@
       endif
       UOffset = getElVarOffset(ED,'U1',err)
 
+      if(DG) FOffset = 0
 
       do k = 1, nbQuad
 ! PREPARATION DE UGradPhiU
@@ -530,7 +540,7 @@
      &  (
      &  RW, ED, PhiU, nbPhiU, dFdt, PhiF, GradPhiF, nbPhiF, Uk, dFkdt, 
      &  id, Cj, A, nbQuad, weight, jac, elDim, buildMat, diff, elMat, 
-     &  elRHS, err
+     &  elRHS, DG, err
      &  )
       implicit none 
 ! ARGUMENT(S)
@@ -555,6 +565,7 @@
       logical, intent(in)                             :: diff
       double precision, dimension(:,:), intent(inout) :: elMat
       double precision, dimension(:), intent(inout)   :: elRHS
+      logical, intent(in)                             :: DG
       integer, intent(out)                            :: err
 
 ! VARIABLE(S)
@@ -580,6 +591,8 @@
          return
       endif
       UOffset = getElVarOffset(ED,'U1',err)
+      
+      if(DG) FOffset = 0
 
       do k = 1, nbQuad
 ! PREPARATION DE UGradPhiU
@@ -659,7 +672,7 @@
       subroutine TRForce
      &  (
      &  RW, ED, PhiF, nbPhiF, id, Forcek, DForcek, A, nbQuad, weight, 
-     &  jac, buildMat, diff, elMat, elRHS, err
+     &  jac, buildMat, diff, elMat, elRHS, DG, err
      &  )
       implicit none 
 ! ARGUMENT(S)
@@ -678,6 +691,7 @@
       logical, intent(in)                             :: diff
       double precision, dimension(:,:), intent(inout) :: elMat
       double precision, dimension(:), intent(inout)   :: elRHS
+      logical, intent(in)                             :: DG 
       integer, intent(out)                            :: err 
 
 ! VARIABLE(S)
@@ -704,6 +718,8 @@
          call WriteErrMessage(err,'TRSUPGMassF')
          return
       endif
+
+      if(DG) FOffset = 0
 
 ! VERIFICATION
       norm1 = 0.0d0
@@ -766,7 +782,7 @@
      &  (
      &  RW, ED, PhiF, GradPhiF, nbPhiF, id, PhiU, nbPhiU, Uk, Forcek, 
      &  DForcek, A, nbQuad, weight, jac, elDim, buildMat, diff, elMat, 
-     &  elRHS, err
+     &  elRHS, DG, err
      &  )
       implicit none 
 ! ARGUMENT(S)
@@ -789,7 +805,8 @@
       logical, intent(in)                             :: buildMat
       logical, intent(in)                             :: diff
       double precision, dimension(:,:), intent(inout) :: elMat
-      double precision, dimension(:), intent(inout)   :: elRHS      
+      double precision, dimension(:), intent(inout)   :: elRHS     
+      logical, intent(in)                             :: DG  
       integer, intent(out)                            :: err 
 
 ! VARIABLE(S)
@@ -819,6 +836,8 @@
          call WriteErrMessage(err,'TRSUPGMassF')
          return
       endif
+      
+      if(DG) FOffset = 0
 
 ! VERIFICATION
       norm1 = 0.0d0
@@ -917,7 +936,7 @@
       subroutine TRMassF
      &  (
      &  RW, ED, F, PhiF, nbPhiF, id, A, nbQuad, weight, jac,
-     &  buildMat, diff, elMat, elRHS, err
+     &  buildMat, diff, elMat, elRHS, DG, err
      &  )
       implicit none 
 ! ARGUMENT(S)
@@ -935,6 +954,7 @@
       logical, intent(in)                             :: diff
       double precision, dimension(:,:), intent(inout) :: elMat
       double precision, dimension(:), intent(inout)   :: elRHS
+      logical, intent(in)                             :: DG
       integer, intent(out)                            :: err 
 
 ! VARIABLE(S)
@@ -956,7 +976,9 @@
          err = DOMAIN_ERR()
          call WriteErrMessage(err,'TRMassF')
          return
-      endif
+      endif      
+
+      if(DG) FOffset = 0
 
 ! CONSTRUCTION dU TERME DE MASSE
       do n = 1, nbPhiF
@@ -998,7 +1020,7 @@
      &  (
      &  RW, ED, PhiU, nbPhiU, F, PhiF, GradPhiF, nbPhiF, Uk, Fk, 
      &  id, A, nbQuad, weight, jac, elDim, buildMat, diff, elMat, 
-     &  elRHS, err
+     &  elRHS, DG, err
      &  )
       implicit none 
 ! ARGUMENT(S)
@@ -1022,6 +1044,7 @@
       logical, intent(in)                             :: diff
       double precision, dimension(:,:), intent(inout) :: elMat
       double precision, dimension(:), intent(inout)   :: elRHS
+      logical, intent(in)                             :: DG 
       integer, intent(out)                            :: err
 
 ! VARIABLE(S)
@@ -1047,6 +1070,8 @@
          return
       endif
       UOffset = getElVarOffset(ED,'U1',err)
+      
+      if(DG) FOffset = 0
 
       do k = 1, nbQuad
 ! PREPARATION DE UGradPhiU
@@ -1120,6 +1145,149 @@
       err = OK()
       return
       end subroutine TRSUPGMassF
+!======================================================================!
+!                                                                      !
+!======================================================================!
+      subroutine TRNumFluxF
+     &  (
+     &  RW, ED, F, FaceDDL, PhiF2D, nbPhiF, FaceUk, inflowFace, A,  
+     &  elNbFace, FaceNormal, nbQuad2D, weight2D, FaceJac2D, elMat, 
+     &  elRHS, err
+     &  )
+      implicit none 
+! ARGUMENTS
+      type(TRResiduWorkspace), intent(inout)          :: RW
+      type(ElementData), intent(in)                   :: ED
+      double precision, dimension(:), intent(in)      :: F
+      double precision, dimension(:,:), intent(in)    :: FaceDDL
+      double precision, dimension(:,:,:), intent(in)  :: PhiF2D
+      integer, intent(in)                             :: nbPhiF
+      double precision, dimension(:,:,:), intent(in)  :: FaceUk
+      logical, dimension(:), intent(in)               :: inflowFace
+      double precision, intent(in)                    :: A
+      integer, intent(in)                             :: elNbFace
+      double precision, dimension(:,:), intent(in)    :: FaceNormal
+      integer, intent(in)                             :: nbQuad2D
+      double precision, dimension(:), intent(in)      :: Weight2D
+      double precision, dimension(:), intent(in)      :: FaceJac2D
+      double precision, dimension(:,:), intent(inout) :: elMat
+      double precision, dimension(:), intent(inout)   :: elRHS
+      integer, intent(out)                            :: err  
+
+
+! VARIABLES
+      integer                                     :: i 
+      integer                                     :: n 
+      integer                                     :: k 
+
+      do n = 1, nbPhiF
+        do i = 1, elNbFace
+   
+          call DZEROS(nbPhiF, RW%RESIDU(1:nbPhiF))
+     
+          if(inflowFace(i))then
+            do k = 1, nbQuad2D
+!   INTEGRATION DE -(U*n)Phi_i*Phi_j
+              RW%RESIDU(1:nbPhiF) = 
+     &          RW%RESIDU(1:nbPhiF) -
+     &          (
+     &           FaceUk(1,k,i)*FaceNormal(i,1) +
+     &           FaceUk(2,k,i)*FaceNormal(i,2) +
+     &           FaceUk(3,k,i)*FaceNormal(i,3)
+     &          )*weight2D(k)*PhiF2D(i,n,k)*PhiF2D(i,1:nbPhiF,k) 
+            enddo
+
+            RW%RESIDU(1:nbPhiF) =RW%RESIDU(1:nbPhiF)*abs(FaceJac2D(i))*A 
+
+            elMat(1:nbPhiF,n) = elMat(1:nbPhiF,n) + 
+     &                            RW%RESIDU(1:nbPhiF)
+            elRHS(1:nbPhiF)    = 
+     &        elRHS(1:nbPhiF) - RW%RESIDU(1:nbPhiF)*F(n) 
+     &        + RW%RESIDU(1:nbPhiF)*FaceDDL(n,i)
+          endif
+        enddo      
+      enddo
+
+      err = OK()
+      return
+
+      end subroutine TRNumFluxF
+!======================================================================!
+!                                                                      !
+!======================================================================!
+      subroutine slopeLimiter
+     &           (
+     &            RW, FNI, F, nbPhiF, FMAX, FMIN, nbQuad3D, 
+     &            weight3D, err
+     &           )
+! SLOPE LIMITER DE SHU ET ZHANG 
+! ARGUMENT(S)
+      type(TRResiduWorkspace), intent(inout)          :: RW
+      type(NodalInterp), intent(inout)                :: FNI
+      double precision, dimension(:), intent(inout)   :: F 
+      integer, intent(in)                             :: nbPhiF
+      double precision, intent(in)                    :: FMAX 
+      double precision, intent(in)                    :: FMIN 
+      integer, intent(in)                             :: nbQuad3D
+      double precision, dimension(:), intent(in)      :: weight3D                    
+      integer,intent(inout)                           :: err
+
+! VARIABLES
+      integer                                         :: j
+      integer                                         :: k 
+      double precision                                :: alpha
+      double precision                                :: Maxhat 
+      double precision                                :: minhat
+      double precision                                :: moy
+      double precision                                :: ddum
+      double precision, parameter                     :: tol = 1.0e-12
+
+      alpha = 1.0d0 
+      
+! INITIALISATION
+      call DZEROS(nbPhiF, RW%RESIDU(1:nbPhiF))
+      call InterpNI(FNI,F(1:nbPhiF),RW%DVRESIDU(1,1:nbQuad3D),err)
+
+! BIEN REFLECHIR AU IF : c' est adapter pour min = 0 et max = 1 A AMELIORER.....
+      Maxhat = maxval(RW%DVRESIDU(1,1:nbQuad3D))
+      minhat = minval(RW%DVRESIDU(1,1:nbQuad3D))
+
+! PETITE MODIFICATION DE L'ALGO DE SHU : ON CONSIDERE LES VALEURS AUX 
+! NOEUDS DE CALCUL
+      ddum = maxval(F(1:nbPhiF))
+      if(ddum > Maxhat) Maxhat = ddum
+      ddum = minval(F(1:nbPhiF))
+      if(ddum < minhat) minhat = ddum
+      if((Maxhat-FMAX)>tol .or. (FMIN - minhat)>tol)then
+! CALCUL DE LA MOYENNE INTEGRALE
+! ON LAISSE TOMBER LE JACOBIEN, CAR IL SE SIMPLIFIE
+        RW%RESIDU(1:2) = 0.0d0
+        do k = 1, nbQuad3D
+          RW%RESIDU(1) = RW%RESIDU(1) + RW%DVRESIDU(1,k)*weight3D(k)
+          RW%RESIDU(2) = RW%RESIDU(2) + weight3D(k)
+        enddo
+        moy = RW%RESIDU(1)/RW%RESIDU(2)
+
+! CALCUL DE THETA
+! 1er argument
+        RW%RESIDU(1) = abs( (FMAX-moy) / (Maxhat-moy) )
+! 2e argument
+        RW%RESIDU(2) = abs( (FMIN-moy) / (minhat-moy) )
+! 3e argument 
+        RW%RESIDU(3) = 1.0d0
+! THETA
+        ddum = minval(RW%RESIDU(1:3))
+
+! CORRECTION DES COEFFICIENTS
+        do j = 1, nbPhiF
+          F(j) = ddum*( F(j) - moy ) + moy
+        enddo
+
+      endif
+      err = OK()
+      return
+      
+      end subroutine slopeLimiter
 !======================================================================!
 !                                                                      !
 !======================================================================!

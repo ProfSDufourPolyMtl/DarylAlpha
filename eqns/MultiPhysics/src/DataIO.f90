@@ -913,6 +913,9 @@
      &   "| U grad(F)                    : ", Adim(21),              "|"
 
       write(IOS_LOG,'(a,e13.6,t61,a)') 
+     &   "| F                            : ", Adim(28),              "|"
+
+      write(IOS_LOG,'(a,e13.6,t61,a)') 
      &   "| force externe                : ", Adim(22),              "|"
      
       write(IOS_LOG,'(a,e13.6,t61,a)') 

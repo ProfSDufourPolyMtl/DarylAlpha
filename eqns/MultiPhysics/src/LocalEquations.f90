@@ -310,10 +310,12 @@
 !======================================================================!      
       subroutine Transport
      &   (
-     &   RW, ED, F, dFdt, PhiF, BkGradPhiF, nbPhiF, Fk, dFkdt, GradFk, 
-     &   FID, PhiU, BkGradPhiU, nbPhiU,  Uk, UNI, unsteady, Cj, time, 
-     &   ExtForce, Forcek, DForcek, Masse, SUPG, Adim, nbQuad, Weight, 
-     &   jac, elDim, buildmat, diff, elMat, elRHS, err
+     &   RW, ED, F, dFdt, FaceDDL, PhiF, PhiF2D, inflowFace, BkGradPhiF, 
+     &   nbPhiF, Fk, dFkdt, GradFk, FID, PhiU, BkGradPhiU, nbPhiU,  Uk,
+     &   FaceUk, UNI, unsteady, Cj, time, ExtForce, Forcek, DForcek, 
+     &   Masse, SUPG, DG, Adim, nbQuad, Weight, jac, elDim, elNbFace, 
+     &   FaceNormal, nbQuad2D, Weight2D, FaceJac2D, buildmat, diff,  
+     &   elMat, elRHS, err
      &   )
       implicit none
 ! ARGUMENTS
@@ -321,7 +323,10 @@
       type(ElementData), intent(in)                   :: ED
       double precision, dimension(:), intent(in)      :: F
       double precision, dimension(:), intent(in)      :: dFdt
+      double precision, dimension(:,:), intent(in)    :: FaceDDL
       double precision, dimension(:,:), intent(in)    :: PhiF
+      double precision, dimension(:,:,:), intent(in)  :: PhiF2D
+      logical, dimension(:), intent(in)               :: inflowFace
       double precision, dimension(:,:,:), intent(in)  :: BkGradPhiF
       integer, intent(in)                             :: nbPhiF
       double precision, dimension(:), intent(in)      :: Fk 
@@ -331,6 +336,7 @@
       double precision, dimension(:,:), intent(in)    :: PhiU
       double precision, dimension(:,:,:), intent(in)  :: BkGradPhiU
       double precision, dimension(:,:), intent(in)    :: Uk
+      double precision, dimension(:,:,:), intent(in)  :: FaceUk
       integer, intent(in)                             :: nbPhiU
       type(NodalInterp), intent(in)                   :: UNI
       logical, intent(in)                             :: unsteady
@@ -341,16 +347,24 @@
       double precision, dimension(:,:), intent(in)    :: DForcek
       logical, intent(in)                             :: Masse 
       logical, intent(in)                             :: SUPG
+      logical, intent(in)                             :: DG 
       double precision, dimension(:), intent(in)      :: Adim
       integer, intent(in)                             :: nbQuad
       double precision, dimension(:), intent(in)      :: weight
       double precision, intent(in)                    :: jac
       double precision, dimension(:), intent(in)      :: elDim
+      integer, intent(in)                             :: elNbFace
+      double precision, dimension(:,:), intent(in)    :: FaceNormal
+      integer, intent(in)                             :: nbQuad2D
+      double precision, dimension(:), intent(in)      :: Weight2D
+      double precision, dimension(:), intent(in)      :: FaceJac2D
       logical, intent(in)                             :: buildMat
       logical, intent(in)                             :: diff
       double precision, dimension(:,:), intent(inout) :: elMat
       double precision, dimension(:), intent(inout)   :: elRHS
       integer, intent(out)                            :: err   
+
+      integer   :: j, n
       
 ! CONSTRUCTION DU SYSTEME ELEMENTAIRE ELEMENTAIRE 
 ! LE TERME TRANSITOIRE
@@ -358,7 +372,7 @@
          call TRTimeMassF
      &   (
      &   RW, ED, dFdt, PhiF, nbPhiF, FID, Cj, Adim(20), nbQuad, weight, 
-     &   jac, buildMat, diff, elMat, elRHS, err
+     &   jac, buildMat, diff, elMat, elRHS, DG, err
      &   )
          
          if(SUPG)then
@@ -366,7 +380,7 @@
      &      (
      &      RW, ED, PhiU, nbPhiU, dFdt, PhiF, BKGradPhiF, nbPhiF, Uk, 
      &      dFkdt, FID, Cj, Adim(20), nbQuad, weight, jac, elDim, 
-     &      buildMat, diff, elMat, elRHS, err
+     &      buildMat, diff, elMat, elRHS, DG, err
      &      )
          endif         
       endif
@@ -376,7 +390,7 @@
      &  (
      &  RW, ED, PhiU, nbPhiU, Uk, F, PhiF, BKGradPhiF, nbPhiF, GradFk, 
      &  FID, Adim(21), nbQuad, weight, jac, buildMat, diff, elMat, 
-     &  elRHS, err
+     &  elRHS, DG, err
      &  )
      
       if(SUPG)then
@@ -384,16 +398,26 @@
      &   (
      &   RW, ED, PhiU, nbPhiU, UNI, F, BKGradPhiF, nbPhiF, FID, Uk, 
      &   GradFk, Adim(21), nbQuad, weight, jac, elDim, buildMat, diff,  
-     &   elMat, elRHS, err
+     &   elMat, elRHS, DG, err
      &   )
       endif
-           
+
+! LE FLUX NUMERIQUE
+      if(DG)then
+        call TRNumFluxF
+     &  (
+     &  RW, ED, F, FaceDDL, PhiF2D, nbPhiF, FaceUk, inflowFace, 
+     &  Adim(21), elNbFace, FaceNormal, nbQuad2D, weight2D, FaceJac2D,  
+     &  elMat, elRHS, err
+     &  ) 
+      endif
+
 ! LE TERME SOURCE OU DE FORCE EXTERNE
       if(ExtForce)then 
          call TRForce
      &   (
      &   RW, ED, PhiF, nbPhiF, FID, Forcek, DForcek, Adim(22), nbQuad, 
-     &   weight, jac, buildMat, diff, elMat, elRHS, err
+     &   weight, jac, buildMat, diff, elMat, elRHS, DG, err
      &   )
      
          if(SUPG)then 
@@ -401,7 +425,7 @@
      &      (
      &      RW, ED, PhiF, BkGradPhiF, nbPhiF, FID, PhiU, nbPhiU, Uk, 
      &      Forcek, DForcek, Adim(22), nbQuad, weight, jac, elDim, 
-     &      buildMat, diff, elMat, elRHS, err
+     &      buildMat, diff, elMat, elRHS, DG, err
      &      )
          endif 
       endif 
@@ -411,7 +435,7 @@
          call TRMassF
      &   (
      &   RW, ED, F, PhiF, nbPhiF, FID, Adim(28), nbQuad, weight, 
-     &   jac, buildMat, diff, elMat, elRHS, err
+     &   jac, buildMat, diff, elMat, elRHS, DG, err
      &   )
          
          if(SUPG)then
@@ -419,10 +443,11 @@
      &      (
      &      RW, ED, PhiU, nbPhiU, F, PhiF, BKGradPhiF, nbPhiF, Uk, 
      &      Fk, FID, Adim(28), nbQuad, weight, jac, elDim, 
-     &      buildMat, diff, elMat, elRHS, err
+     &      buildMat, diff, elMat, elRHS, DG, err
      &      )
          endif         
       endif
+
       err = OK()
       return 
       end subroutine Transport 
