@@ -914,7 +914,219 @@ class DarylDisplay:
 	def edit_A29_event(self, w, text):
                 self.A29 = text
                 
-                
+#======================================================================# 
+	def Print_Option_Settings(self):
+		Print_Option_Title=urwid.Text( [('title',"OPTIONS D'IMPRESSION")])
+# DYNAMIQUE DES FLUIDES
+		OptVar1_CheckBox=urwid.CheckBox("Viscosite", self.OptVar1.upper()=='.TRUE.', False, on_state_change=self.set_OptVar1_event)
+		OptVar2_CheckBox=urwid.CheckBox("Densite", self.OptVar2.upper()=='.TRUE.', False, on_state_change=self.set_OptVar2_event)
+		OptVar3_CheckBox=urwid.CheckBox("Viscosite turbulente", self.OptVar3.upper()=='.TRUE.', False, on_state_change=self.set_OptVar3_event)
+		OptVar4_CheckBox=urwid.CheckBox("Gamma(U)_12", self.OptVar4.upper()=='.TRUE.', False, on_state_change=self.set_OptVar4_event)
+		OptVar5_CheckBox=urwid.CheckBox("Gamma(U)_13", self.OptVar5.upper()=='.TRUE.', False, on_state_change=self.set_OptVar5_event)
+		OptVar6_CheckBox=urwid.CheckBox("Gamma(U)_23", self.OptVar6.upper()=='.TRUE.', False, on_state_change=self.set_OptVar6_event)
+		OptVar7_CheckBox=urwid.CheckBox("Rot(U)_1", self.OptVar7.upper()=='.TRUE.', False, on_state_change=self.set_OptVar7_event)
+		OptVar8_CheckBox=urwid.CheckBox("Rot(U)_2", self.OptVar8.upper()=='.TRUE.', False, on_state_change=self.set_OptVar8_event)
+		OptVar9_CheckBox=urwid.CheckBox("Rot(U)_3", self.OptVar9.upper()=='.TRUE.', False, on_state_change=self.set_OptVar9_event)
+		OptVar10_CheckBox=urwid.CheckBox("Div(U)", self.OptVar10.upper()=='.TRUE.', False, on_state_change=self.set_OptVar10_event)
+		
+		pile1 = urwid.Pile([
+		OptVar1_CheckBox, 
+		OptVar2_CheckBox, 
+		OptVar3_CheckBox, 
+		OptVar4_CheckBox,
+		OptVar5_CheckBox, 
+		OptVar6_CheckBox,
+		OptVar7_CheckBox, 
+		OptVar8_CheckBox,
+		OptVar9_CheckBox, 
+		OptVar10_CheckBox],
+		focus_item=0)
+		
+# EQUATIONS DE LA CHALEUR
+		OptVar11_CheckBox=urwid.CheckBox("Conductivite thermique", self.OptVar11.upper()=='.TRUE.', False, on_state_change=self.set_OptVar11_event)
+		OptVar12_CheckBox=urwid.CheckBox("Chaleur specifique", self.OptVar12.upper()=='.TRUE.', False, on_state_change=self.set_OptVar12_event)
+		OptVar13_CheckBox=urwid.CheckBox("Diffusivite thermique turbulente", self.OptVar13.upper()=='.TRUE.', False, on_state_change=self.set_OptVar13_event)
+		
+		pile2 = urwid.Pile([
+		OptVar11_CheckBox, 
+		OptVar12_CheckBox, 
+		OptVar13_CheckBox],
+		focus_item=0)
+		
+# EQUATIONS DE TRANSPORT
+		OptVar14_CheckBox=urwid.CheckBox("Courbure", self.OptVar14.upper()=='.TRUE.', False, on_state_change=self.set_OptVar14_event)
+		OptVar15_CheckBox=urwid.CheckBox("Force capillaire_1", self.OptVar15.upper()=='.TRUE.', False, on_state_change=self.set_OptVar15_event)
+		OptVar16_CheckBox=urwid.CheckBox("Force capillaire_2", self.OptVar16.upper()=='.TRUE.', False, on_state_change=self.set_OptVar16_event)
+		OptVar17_CheckBox=urwid.CheckBox("Force capillaire_3", self.OptVar17.upper()=='.TRUE.', False, on_state_change=self.set_OptVar17_event)
+		
+		pile3 = urwid.Pile([
+		OptVar14_CheckBox, 
+		OptVar15_CheckBox, 
+		OptVar16_CheckBox,
+		OptVar17_CheckBox],
+		focus_item=0)
+		
+# EQUATION DE MAXWELL
+		OptVar18_CheckBox=urwid.CheckBox("Permeabilite", self.OptVar18.upper()=='.TRUE.', False, on_state_change=self.set_OptVar18_event)
+		OptVar19_CheckBox=urwid.CheckBox("Resistivite", self.OptVar19.upper()=='.TRUE.', False, on_state_change=self.set_OptVar19_event)
+		OptVar20_CheckBox=urwid.CheckBox("Rot(H)_1", self.OptVar20.upper()=='.TRUE.', False, on_state_change=self.set_OptVar20_event)
+		OptVar21_CheckBox=urwid.CheckBox("Rot(H)_2", self.OptVar21.upper()=='.TRUE.', False, on_state_change=self.set_OptVar21_event)
+		OptVar22_CheckBox=urwid.CheckBox("Rot(H)_3", self.OptVar22.upper()=='.TRUE.', False, on_state_change=self.set_OptVar22_event)
+		OptVar23_CheckBox=urwid.CheckBox("Div(H)", self.OptVar23.upper()=='.TRUE.', False, on_state_change=self.set_OptVar23_event)
+		
+		pile4 = urwid.Pile([
+		OptVar18_CheckBox,
+		OptVar19_CheckBox, 
+		OptVar20_CheckBox,
+		OptVar21_CheckBox,
+		OptVar22_CheckBox, 
+		OptVar23_CheckBox],
+		focus_item=0)
+		
+		output = urwid.Columns([pile1, pile2, pile3, pile4], 0, focus_column=0)
+		return output
+		
+		
+# LES EVENEMENTS DES OPTIONS D'IMPRESSION
+	def set_OptVar1_event(self, rb, state):
+		if state:
+			self.OptVar1 = '.TRUE.'
+		else:
+			self.OptVar1 = '.FALSE.'     
+			
+	def set_OptVar2_event(self, rb, state):
+		if state:
+			self.OptVar2 = '.TRUE.'	
+		else:
+			self.OptVar2 = '.FALSE.' 
+			
+	def set_OptVar3_event(self, rb, state):
+		if state:
+			self.OptVar3 = '.TRUE.'	
+		else:
+			self.OptVar3 = '.FALSE.' 
+			
+	def set_OptVar4_event(self, rb, state):
+		if state:
+			self.OptVar4 = '.TRUE.'	
+		else:
+			self.OptVar4 = '.FALSE.' 
+			
+	def set_OptVar5_event(self, rb, state):
+		if state:
+			self.OptVar5 = '.TRUE.'	
+		else:
+			self.OptVar5 = '.FALSE.' 
+			
+	def set_OptVar6_event(self, rb, state):
+		if state:
+			self.OptVar6 = '.TRUE.'	
+		else:
+			self.OptVar6 = '.FALSE.' 
+			
+	def set_OptVar7_event(self, rb, state):
+		if state:
+			self.OptVar7 = '.TRUE.'	
+		else:
+			self.OptVar7 = '.FALSE.' 
+			
+	def set_OptVar8_event(self, rb, state):
+		if state:
+			self.OptVar8 = '.TRUE.'	
+		else:
+			self.OptVar8 = '.FALSE.' 
+			
+	def set_OptVar9_event(self, rb, state):
+		if state:
+			self.OptVar9 = '.TRUE.'	
+		else:
+			self.OptVar9 = '.FALSE.' 
+			
+	def set_OptVar10_event(self, rb, state):
+		if state:
+			self.OptVar10 = '.TRUE.'	
+		else:
+			self.OptVar10 = '.FALSE.' 
+			
+	def set_OptVar11_event(self, rb, state):
+		if state:
+			self.OptVar11 = '.TRUE.'	
+		else:
+			self.OptVar11 = '.FALSE.' 
+			
+	def set_OptVar12_event(self, rb, state):
+		if state:
+			self.OptVar12 = '.TRUE.'	
+		else:
+			self.OptVar12 = '.FALSE.' 
+			
+	def set_OptVar13_event(self, rb, state):
+		if state:
+			self.OptVar13 = '.TRUE.'	
+		else:
+			self.OptVar13 = '.FALSE.' 
+			
+	def set_OptVar14_event(self, rb, state):
+		if state:
+			self.OptVar14 = '.TRUE.'	
+		else:
+			self.OptVar14 = '.FALSE.' 
+			
+	def set_OptVar15_event(self, rb, state):
+		if state:
+			self.OptVar15 = '.TRUE.'	
+		else:
+			self.OptVar15 = '.FALSE.'
+			
+	def set_OptVar16_event(self, rb, state):
+		if state:
+			self.OptVar16 = '.TRUE.'	
+		else:
+			self.OptVar16 = '.FALSE.' 
+			
+	def set_OptVar17_event(self, rb, state):
+		if state:
+			self.OptVar17 = '.TRUE.'	
+		else:
+			self.OptVar17 = '.FALSE.' 
+			
+	def set_OptVar18_event(self, rb, state):
+		if state:
+			self.OptVar18 = '.TRUE.'	
+		else:
+			self.OptVar18 = '.FALSE.' 
+			
+	def set_OptVar19_event(self, rb, state):
+		if state:
+			self.OptVar19 = '.TRUE.'	
+		else:
+			self.OptVar19 = '.FALSE.' 
+			
+	def set_OptVar20_event(self, rb, state):
+		if state:
+			self.OptVar20 = '.TRUE.'	
+		else:
+			self.OptVar20 = '.FALSE.' 
+			
+	def set_OptVar21_event(self, rb, state):
+		if state:
+			self.OptVar21 = '.TRUE.'	
+		else:
+			self.OptVar21 = '.FALSE.' 
+			
+	def set_OptVar22_event(self, rb, state):
+		if state:
+			self.OptVar22 = '.TRUE.'	
+		else:
+			self.OptVar22 = '.FALSE.'
+			
+	def set_OptVar23_event(self, rb, state):
+		if state:
+			self.OptVar23 = '.TRUE.'	
+		else:
+			self.OptVar23 = '.FALSE.'
+			
+			
 # ACTIVATION DE L'INTEGRATION EN TEMPS ET CHOIS DES SCHEMAS
 	def Unsteady_Settings(self):
 		TIMESCHEME    = []
@@ -1226,6 +1438,11 @@ class DarylDisplay:
 		lst.append(urwid.Text([('title',"ADIMENSIONALISATION")],align='left'))
 		adimension  = self.Adimensional_Settings()
 		lst.append(adimension)
+		
+		lst.append(urwid.Divider())
+		lst.append(urwid.Text([('title',"OPTIONS D'IMPRESSION")],align='left'))
+		printoption  = self.Print_Option_Settings()
+		lst.append(printoption)
 		
 		lst.append(urwid.Divider())
 		
