@@ -30,12 +30,11 @@
 !----------------------------------------------------------------------!
 ! CONSTANTE CONTENANT LE NOMBRE MAXIMAL DE DEGRE DE LIBERTE LOCAL.
       integer, parameter, private                      :: TRLEVEL   = 2
-      integer, parameter, private                      :: MAXOPTVAR = 32
-      character(len=16),dimension(32),private,parameter:: OptVarName=
+      integer, parameter, private                      :: MAXOPTVAR = 23
+      character(len=16),dimension(23),private,parameter:: OptVarName=
      & (/'NS_MU           ',
      &   'NS_NU_T         ',
      &   'NS_RHO          ',
-     &   'NS_ALPHA        ',
      &   'GAMMA_U_12      ',
      &   'GAMMA_U_13      ',
      &   'GAMMA_U_23      ',
@@ -55,15 +54,7 @@
      &   'CURL_H_1        ',
      &   'CURL_H_2        ',
      &   'CURL_H_3        ',
-     &   'DIV_H           ',
-     &   '                ',
-     &   '                ',
-     &   '                ',
-     &   '                ',
-     &   '                ',
-     &   '                ',
-     &   '                ',
-     &   '                '/) 
+     &   'DIV_H           '/) 
 !======================================================================!
 ! STRUCTURES DE DONNEES                                                !
 !======================================================================!      
@@ -114,7 +105,7 @@
       double precision, dimension(32)           :: Adim         = 1.0d0
       
 ! IMPRESSION      
-      logical, dimension(32)                    :: OptVar       =.false. 
+      logical, dimension(23)                    :: OptVar       =.false. 
       
 ! INTERPOLANTS
       type(NodalInterp)                         :: P1NI
@@ -132,6 +123,20 @@
       double precision, dimension(:,:), pointer :: Quad2D       =>NULL()
       double precision, dimension(:), pointer   :: Weight2D     =>NULL()
       double precision                          :: absJac2D     = 0
+
+! INFORMATIONS SUR LES FACES NECESSAIRE A DG 
+      logical                                   :: isDGP2
+      double precision,dimension(:,:,:),pointer :: FaceElCoord  =>NULL()
+      integer                                   :: nbFaceNod
+      integer                                   :: elNbFace 
+      double precision, dimension(:,:,:),pointer:: FaceQuad2D   =>NULL()
+      double precision, dimension(:,:), pointer :: FaceNormal   =>NULL()
+      double precision, dimension(:), pointer   :: FaceJac2D    =>NULL()
+      logical, dimension(:), pointer            :: BndFace      =>NULL()
+      logical, dimension(:), pointer            :: InflowFace   =>NULL()
+      double precision, dimension(:,:),pointer  :: FaceDW       =>NULL()
+      integer, dimension(:,:), pointer          :: FaceIW       =>NULL()
+      double precision,dimension(:,:),pointer :: FaceDDLNeighbor=>NULL()
       
 ! POINTS DE Quad SUR L'ELEMENT COURANT 
       double precision, dimension(:,:), pointer :: Quad3DK      =>NULL()
@@ -164,7 +169,8 @@
       
 ! CHAMP DE VITESSE
 ! INTERPOLANT
-      type(NodalInterp)                            :: UNI      
+      type(NodalInterp)                            :: UNI     
+      type(NodalInterp)                            :: UNI2D  
       integer                                      :: nbPhiU    = 0
       double precision, dimension(:,:), pointer    :: PhiU      =>NULL()
       double precision, dimension(:,:,:), pointer  :: GradPhiU  =>NULL()
@@ -183,6 +189,7 @@
       double precision,dimension(:,:,:),pointer    :: GammaUk   =>NULL()
       double precision,dimension(:,:,:),pointer    :: OmegaUk   =>NULL()
       double precision,dimension(:,:),pointer      :: DivGammaUk=>NULL()
+      double precision, dimension(:,:,:), pointer  :: FaceUk    =>NULL()
 
 
 ! PRESSION
@@ -282,19 +289,21 @@
       logical                                      :: SUPG      =.false.
       logical                                      :: DG        =.false.
       logical                                      :: DGSL      =.false.
-      character(len=32)                            :: DGSLType  
+      character(len=16)                            :: DGSLType
             
 ! ESPACE DE TRAVAIL 
       type(TRResiduWorkspace)                      :: RW
       
 ! INTERPOLANT
       type(NodalInterp)                            :: FNI 
+      type(NodalInterp)                            :: FNI2D 
       integer                                      :: nbPhiF    = 0
       double precision, dimension(:,:), pointer    :: PhiF      =>NULL()
       double precision, dimension(:,:,:), pointer  :: GradPhiF  =>NULL()
       double precision, dimension(:,:,:), pointer  :: BkGradPhiF=>NULL()
       double precision,dimension(:,:,:,:),pointer  :: HesPhiF   =>NULL()
       double precision,dimension(:,:,:,:),pointer  :: BkHesPhiF =>NULL()
+      double precision, dimension(:,:,:), pointer  :: PhiF2D    =>NULL()
       
 ! COEFICIENTS
       double precision,dimension(:,:),pointer      :: F         =>NULL()     
@@ -560,8 +569,8 @@
       endif
 
 ! ADIMENSIONALISATION
-      SD%Adim      = Adim
-      SD%OptVar    = .false.
+      SD%Adim   = Adim
+      SD%OptVar = OptVar
 
 ! VARIABLES OPTIONNELLES
       do i = 1, MAXOPTVAR
@@ -586,7 +595,30 @@
          call WriteErrMessage(err, from, message)
          return
       endif
-             
+
+! TABLES POUR LES FACES (DG)
+      SD%elNbFace = getElNbFace(SD%ED, err)
+      SD%nbFaceNod = 3
+      SD%isDGP2 = getMeshIsP2DG(SD%MD, err)
+      if(SD%isDGP2) SD%nbFaceNod = 6
+      if(err==0) 
+     &         allocate(SD%FaceElCoord(SD%elNbFace,3,MAXELVAR),stat=err)
+      if(err==0) allocate(SD%FaceQuad2D(SD%elNbFace,3,MAXQUAD),stat=err)
+      if(err==0) allocate(SD%FaceNormal(SD%elNbFace,3), stat=err)
+      if(err==0) allocate(SD%FaceJac2D(SD%elNbFace), stat=err)
+      if(err==0) allocate(SD%BndFace(SD%elNbFace), stat=err)
+      if(err==0) allocate(SD%InflowFace(SD%elNbFace), stat=err)
+      if(err==0) allocate(SD%FaceDW(MAXQUAD,MAXQUAD), stat=err)
+      if(err==0) allocate(SD%FaceIW(MAXQUAD,MAXQUAD), stat=err)
+      if(err==0) 
+     &    allocate(SD%FaceDDLNeighbor(MAXNBELDOF,SD%elNbFace), stat=err)
+      if(err /= 0) then 
+         err = MEMORY_ERR()
+         message = 'memoire insuffisante'
+         call WriteErrMessage(err, from, message)
+         return
+      endif
+
 ! INTERPOLANT LINEAIRE LIBRE
       call newNI(SD%P1NI,SD%Quad3D,SD%nbQuad3D,'P1LAGR',err)
       SD%nbPhiP1 = getNbNI(SD%P1NI)
@@ -626,6 +658,14 @@
       deallocate(SD%elNumbr);          nullify(SD%elNumbr)
       deallocate(SD%elEdgeSign);       nullify(SD%elEdgeSign)
       deallocate(SD%Quad3DK);          nullify(SD%Quad3DK)
+      deallocate(SD%FaceElCoord);      nullify(SD%FaceElCoord)
+      deallocate(SD%FaceQuad2D);       nullify(SD%FaceQuad2D)
+      deallocate(SD%FaceNormal);       nullify(SD%FaceNormal)
+      deallocate(SD%FaceJac2D);        nullify(SD%FaceJac2D)
+      deallocate(SD%BndFace);          nullify(SD%BndFace)
+      deallocate(SD%InflowFace);       nullify(SD%InflowFace)
+      deallocate(SD%FaceDW);    nullify(SD%FaceDW)
+      deallocate(SD%FaceDDLNeighbor);  nullify(SD%FaceDDLNeighbor)
       
       call delNI(SD%P1NI,err)
       
@@ -659,6 +699,7 @@
       
 ! VARIABLES
       integer                                      :: idum
+      integer                                      :: elNbFace
       character(len=CST_BUFFLEN)                   :: from 
       character(len=CST_BUFFLEN)                   :: message 
       character(len=CST_BUFFLEN)                   :: PhiType
@@ -686,6 +727,7 @@
          PhiType = getVarInterpType(SD%ED,'U1',err)
          call newNI(FD%UNI, SD%Quad3D,SD%nbQuad3D,PhiType,err)
          FD%nbPhiU = getNbNI(FD%UNI)
+         call newNI(FD%UNI2D, SD%Quad3D, SD%nbQuad2D, PhiType, err)
       endif
       
 ! COEFFICIENTS      
@@ -699,6 +741,7 @@
       if(err==0) allocate(FD%GammaUk(3,3,MAXQUAD), stat=err)
       if(err==0) allocate(FD%OmegaUk(3,3,MAXQUAD), stat=err)
       if(err==0) allocate(FD%DivGammaUk(3,MAXQUAD), stat=err)
+      if(err==0) allocate(FD%FaceUk(3,MAXQUAD,SD%elNbFace), stat=err)
       if(err /= 0) then 
          err = MEMORY_ERR()
          message = 'memoire insuffisante'
@@ -784,6 +827,7 @@
 ! INTERPOLANT
       if(getVarDOF(SD%ED, 'U1', err)>0)then
          call delNI(FD%UNI, err)
+         call delNI(FD%UNI2D, err)
       endif
       
 ! COEFFICIENTS      
@@ -797,7 +841,7 @@
       deallocate(FD%GammaUk);          nullify(FD%GammaUk)
       deallocate(FD%OmegaUk);          nullify(FD%OmegaUk)
       deallocate(FD%DivGammaUk);       nullify(FD%DivGammaUk)
-      
+      deallocate(FD%FaceUk);           nullify(FD%FaceUk)
 ! PRESSION
 ! INTERPOLANT
       if(getVarDOF(SD%ED, 'P', err)>0)then
@@ -975,7 +1019,8 @@
 !======================================================================!         
       subroutine TransportInitialize
      &  (
-     &  TR, SD, ExtForce, Masse, SUPG, eps, FDIFFTOL, recovery, err
+     &  TR, SD, ExtForce, Masse, SUPG, DG, DGSL, DGSLType, eps, 
+     &  FDIFFTOL, recovery, err
      &  )
       implicit none 
 ! ARGUMENTS
@@ -984,6 +1029,9 @@
       logical, intent(in)                          :: ExtForce
       logical, intent(in)                          :: Masse 
       logical, intent(in)                          :: SUPG
+      logical, intent(in)                          :: DG 
+      logical, intent(in)                          :: DGSL 
+      character(len=*), intent(in)                 :: DGSLType 
       double precision, intent(in)                 :: eps
       double precision, intent(in)                 :: FDIFFTOL
       character(len=*), intent(in)                 :: recovery
@@ -1002,19 +1050,23 @@
       TR%ExtForce = ExtForce
       TR%Masse    = Masse 
       TR%SUPG     = SUPG
+      TR%DG       = DG
+      TR%DGSL     = DGSL
+      TR%DGSLType = trim(DGSLType)
       
 ! ESPACE DE TRAVAIL 
       call TRResiduInitialize(TR%RW,err)
-      
+
 ! INTERPOLANT
       TR%nbPhiF = 0
       if(getVarDOF(SD%ED, 'F1', err)>0)then
-         PhiType = getVarInterpType(SD%ED,'F1',err)
-         call newNI(TR%FNI, SD%Quad3D,SD%nbQuad3D,PhiType,err)
-         TR%nbPhiF = getNbNI(TR%FNI)
+        PhiType = getVarInterpType(SD%ED,'F1',err)
+        call newNI(TR%FNI, SD%Quad3D,SD%nbQuad3D,PhiType,err)
+        call newNI(TR%FNI2D, SD%Quad3D, SD%nbQuad2D, PhiType, err)
+        TR%nbPhiF = getNbNI(TR%FNI)
       endif
-      
-! COEFICIENTS
+
+! COEFFICIENTS
       idum  = MAX(SD%nbFluid-1,1)
       allocate(TR%F(MAXNBELDOF,idum), stat=err)
       if(err==0) allocate(TR%dFdt(MAXNBELDOF,idum), stat=err) 
@@ -1033,13 +1085,15 @@
       if(err==0) allocate(TR%FHatk(MAXQUAD,idum), stat=err)
       if(err==0) allocate(TR%GradFk(3,MAXQUAD,idum), stat=err)
       if(err==0) allocate(TR%HesFk(3,3,MAXQUAD,idum), stat=err)
+      if(err==0) 
+     &      allocate(TR%PhiF2D(SD%elNbFace,MAXNBELDOF,MAXQUAD),stat=err)
       if(err /= 0) then 
          err = MEMORY_ERR()
          message = 'memoire insuffisante'
          call WriteErrMessage(err, from, message)
          return
       endif
-      
+
 ! MISE-A-JOURS DE LA PSEUDO-CONCENTRATION
       TR%maxIsoCoord = getMeshNbDOF(SD%MD, err)/3
       if(err==0) allocate(TR%ISOCoord(3,TR%maxIsoCoord), stat=err)
@@ -1049,7 +1103,7 @@
          call WriteErrMessage(err, from, message)
          return
       endif
-      
+
       idum = getMeshNbNode(SD%MD,err)
       if(err==0) allocate(TR%SignedDist(idum), stat=err)
       if(err /= 0) then 
@@ -1070,7 +1124,7 @@
          call WriteErrMessage(err, from, message)
          return
       endif
-         
+
 ! TERMES DE FORCES (SOURCES)  
       allocate(TR%ExtForcek(MAXQUAD), stat=err)
       if(err==0) allocate(TR%DExtForcek(MAXNBELDOF,MAXQUAD), stat=err)
@@ -1101,6 +1155,7 @@
 ! INTERPOLANT
       if(getVarDOF(SD%ED, 'F1', err)>0)then
          call delNI(TR%FNI, err)
+         call delNI(TR%FNI2D, err)
       endif
       
 ! COEFICIENTS
@@ -1118,7 +1173,8 @@
       deallocate(TR%FHatk);        nullify(TR%FHatk)
       deallocate(TR%GradFk);       nullify(TR%GradFk)
       deallocate(TR%HesFk);        nullify(TR%HesFk)
-      
+      deallocate(TR%PhiF2D);       nullify(TR%PhiF2D)
+
 ! MISE-A-JOURS DE LA PSEUDO-CONCENTRATION
       deallocate(TR%ISOCoord);      nullify(TR%ISOCoord)
       deallocate(TR%SignedDist);    nullify(TR%SignedDist)
@@ -1290,8 +1346,8 @@
      &  HTConvection, HTViscDiss, HTJoule, HTExtForce, 
      &  
      &  Transport,
-     &  TRExtForce, TRMasse, TRSUPG, TReps, TRFDIFFTOL, TRrecovery, 
-     &  nbFluid,
+     &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
+     &  TRFDIFFTOL, TRrecovery, nbFluid,
      &  
      &  Maxwell, 
      &  EMOhm, EMExtForce, EMMixed, EMRegul, EMeps,
@@ -1332,6 +1388,9 @@
       logical, intent(in)                          :: TRExtForce
       logical, intent(in)                          :: TRMasse
       logical, intent(in)                          :: TRSUPG
+      logical, intent(in)                          :: TRDG 
+      logical, intent(in)                          :: TRDGSL 
+      character(len=*), intent(in)                 :: TRDGSLType
       double precision, intent(in)                 :: TReps
       double precision, intent(in)                 :: TRFDIFFTOL
       character(len=*), intent(in)                 :: TRrecovery
@@ -1377,20 +1436,20 @@
      &  MP%HT, MP%SD, HTConvection, HTViscDiss, HTJoule, HTExtForce, err
      &  )
       if(err /= 0) return
-     
+
       call TransportInitialize
      &  (
-     &  MP%TR, MP%SD, TRExtForce, TRMasse, TRSUPG, TReps, TRFDIFFTOL,  
-     &  TRrecovery, err
+     &  MP%TR, MP%SD, TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL,   
+     &  TRDGSLType, TReps, TRFDIFFTOL, TRrecovery, err
      &  )
       if(err /= 0) return
-     
+
       call ElectroMagInitialize
      &  (
      &  MP%EM, MP%SD, EMOhm, EMExtForce, EMMixed, EMRegul, EMeps, err
      &  )
       if(err /= 0) return
-      
+
 ! GESTION D'INITIALISATION
       MP%INITIALIZED = .true.
 
@@ -1507,9 +1566,17 @@
       call getMeshVarNumbr(SD%MD, var, FNumbr, err)
 
       FnbDOF  = getMeshVarNbDOF(SD%MD, var, err)
-      
-      call getMeshCoord(SD%MD, coord, err)
-      nbNode   = getMeshNbNode(SD%MD, err)
+
+! ON VERIFIE SI LA VARIABLE EST DISCONTINUE AU SENS DE DG
+      if(isMeshVarDisc(SD%MD,Var,err))then
+        allocate(coord(3,FnbDOF),stat=err)
+        call getMeshDCoord(SD%MD, coord, Var, err) 
+! on prend pour acquis qu il y a autant de noeud que de DOF
+            nbNode = FnbDOF 
+      else
+        call getMeshCoord(SD%MD, coord, err)
+        nbNode   = getMeshNbNode(SD%MD, err)
+      endif
       
       iso = getPseudoConcISO()
 ! ON FAIT APPEL ANN POUR FAIRE LE TRAVAIL 
@@ -1554,6 +1621,11 @@
       call cpu_time(time=tf)
       if(IOS_STATISTICS) 
      &  call runtime('Mise a jour de la surface libre', ti,tf)
+
+      if(isMeshVarDisc(SD%MD,Var,err))then
+            if(associated(coord)) deallocate(coord)
+            nullify(coord)
+      endif
 
       return
       end subroutine FreeSurfUpdate
@@ -1603,9 +1675,17 @@
       call getMeshVarNumbr(SD%MD, var, FNumbr, err)
       FnbDOF   = getMeshVarNbDOF(SD%MD, var, err)
 
-      call getMeshCoord(SD%MD, coord, err)
-      nbNode   = getMeshNbNode(SD%MD, err)
-      
+! ON VERIFIE SI LA VARIABLE EST DISCONTINUE AU SENS DE DG
+      if(isMeshVarDisc(SD%MD,var,err))then
+            allocate(coord(3,FnbDOF),stat=err)
+            call getMeshDCoord(SD%MD, coord, Var, err) 
+! on prend pour acquis qu il y a autant de noeud que de DOF             
+            nbNode = FnbDOF 
+      else
+        call getMeshCoord(SD%MD, coord, err)
+        nbNode   = getMeshNbNode(SD%MD, err)
+      endif
+
       iso = getPseudoConcISO()
 
 ! ON FAIT APPEL ANN POUR FAIRE LE TRAVAIL 
@@ -1631,6 +1711,12 @@
       call cpu_time(time=tf)
       if(IOS_STATISTICS) 
      &  call runtime('Initialisation de la surface libre', ti,tf)
+
+
+      if(isMeshVarDisc(SD%MD,Var,err))then
+            if(associated(coord)) deallocate(coord)
+            nullify(coord)
+      endif
 
       err = OK()
       return
@@ -3210,8 +3296,9 @@
       endif 
       
 !----------------------------------------------------------------------!
-! LES TERMES DE FORCES DEFINIES PAR L''UTILISATEUR 
+! LES TERMES DE FORCES DEFINIES PAR L UTILISATEUR 
 ! ELAVUATION DE LA FORCE EN TOUT POINT DE GAUSS     
+
       if(SD%Stokes .and. FD%ExtForce)then 
          call StokesExtForce
      &   (
@@ -3333,20 +3420,22 @@
       endif 
       
 ! EQUATION DE TRANSPORT 
-      if(SD%Transport)then 
+      if(SD%Transport .and. .not. TR%DG)then 
          ldum = diff .and. SD%Stokes
          idum = MAX(SD%nbFluid - 1, 1)
          
          do i = 1, idum
             call Transport
      &      (
-     &      TR%RW, SD%ED, TR%F(:,i), TR%dFdt(:,i), TR%PhiF, 
-     &      TR%BkGradPhiF, TR%nbPhiF, TR%Fk(:,i), TR%dFkdt(:,i), 
-     &      TR%GradFk(:,:,i), i, FD%PhiU, FD%BkGradPhiU, FD%nbPhiU, 
-     &      FD%Uk, FD%UNI, SD%unsteady, SOLCj, time, TR%ExtForce, 
-     &      TR%ExtForcek, TR%DExtForcek, TR%Masse, TR%SUPG, SD%Adim, 
-     &      SD%nbQuad3D, SD%Weight3D, SD%absJac3D, SD%elDim, buildmat, 
-     &      diff, SD%elMat, SD%elRHS, err
+     &      TR%RW, SD%ED, TR%F(:,i), TR%dFdt(:,i), SD%FaceDDLNeighbor,
+     &      TR%PhiF, TR%PhiF2D, SD%InflowFace, TR%BkGradPhiF, TR%nbPhiF, 
+     &      TR%Fk(:,i), TR%dFkdt(:,i), TR%GradFk(:,:,i), i, FD%PhiU,
+     &      FD%BkGradPhiU, FD%nbPhiU, FD%Uk, FD%FaceUk, FD%UNI,
+     &      SD%unsteady, SOLCj, time, TR%ExtForce, TR%ExtForcek, 
+     &      TR%DExtForcek, TR%Masse, TR%SUPG, TR%DG, SD%Adim,
+     &      SD%nbQuad3D, SD%Weight3D, SD%absJac3D, SD%elDim, 
+     &      SD%elNbFace, SD%FaceNormal, SD%nbQuad2D, SD%Weight2D, 
+     &      SD%FaceJac2D, buildmat, diff, SD%elMat, SD%elRHS, err
      &      )
          enddo
       endif
@@ -3778,7 +3867,7 @@ CONTRAITES DE COURRANTS
 ! LES VARIABLES ESSENTIELLES 
       if(nbDOF > 0) then 
          do i = 1, nbDOF
-           write(IOS_SOL,'(E23.16)') SOL(i)
+          write(IOS_SOL,'(E24.17)') SOL(i) 
          enddo
       endif
 
@@ -4634,13 +4723,13 @@ CONTRAITES DE COURRANTS
 ! RECUPERATION DES PAS DE TEMPS COURANTS   
       dt = getTimeStep(MP%SD%TSD, err)
 
-      write(IOS_SOL, '(E23.16)')  time
-      write(IOS_SOL, '(E23.16)')  dt
-      write(IOS_SOL, '(E23.16)')  MP%SD%mass
-      write(IOS_SOL, '(3E23.16)') MP%SD%vols
-      write(IOS_SOL, '(E23.16)')  MP%SD%Debit
-      write(IOS_SOL, '(E23.16)')  MP%SD%current
-      write(IOS_SOL, '(E23.16)')  MP%SD%ACLoss
+      write(IOS_SOL, '(E24.17)')  time
+      write(IOS_SOL, '(E24.17)')  dt
+      write(IOS_SOL, '(E24.17)')  MP%SD%mass
+      write(IOS_SOL, '(3E24.17)') MP%SD%vols
+      write(IOS_SOL, '(E24.17)')  MP%SD%Debit
+      write(IOS_SOL, '(E24.17)')  MP%SD%current
+      write(IOS_SOL, '(E24.17)')  MP%SD%ACLoss
 
       close(IOS_SOL)
      
@@ -4756,12 +4845,14 @@ CONTRAITES DE COURRANTS
 ! C'EST UN FICHIER DE REDEMARRAGE
          restart = .true.
          
+         idum = iterNb 
+
          do i = 2, MAXNBSOL
-            idum = iterNb - i + 1
+            idum = idum - 1
             call 
-     &      ReadRestartSOL(MP,iterNb,maxTimeStep,t(i),SOL(i)%DP,err) 
+     &      ReadRestartSOL(MP,idum,maxTimeStep,t(i),SOL(i)%DP,err) 
          enddo
-    
+
       else
          err = FAILURE()
          message = 'Un redemarrage necessite au moins 2 fichiers *.sol.'
@@ -4801,24 +4892,24 @@ CONTRAITES DE COURRANTS
       from     = 'ReadSolution'
       message  = ''      
       
-! IDENTIFICATION DU PROCHAIN FICHIER A CONSULTER
-      idum = iterNb
-      if(idum < 0) idum = 0
-      
+! IDENTIFICATION DU PROCHAIN FICHIER A CONSULTER    
       nbOfZero = FLOOR(LOG10(1.0d0*maxTimeStep))
       filename_ext = 'iter_'
       nbz = 0
-      if(idum/=0) nbz = FLOOR(LOG10(1.0d0*abs(idum)))
+      if(iterNb/=0) nbz = FLOOR(LOG10(1.0d0*abs(iterNb)))
 
       if(nbOfZero /= 0 .and.  nbz < nbOfZero)then
          do i = 1, nbOfZero - nbz
             filename_ext = trim(filename_ext)//'0'
          enddo
       endif
+
+      idum = iterNb 
+      if(idum < 0) idum = 0 
             
       filename_ext = trim(filename_ext)//trim(itoaF95(abs(idum))) 
       filename_ext = trim(filename_ext)//'.sol'
-         
+
 ! CHARGEMENT DE LA SOLUTION INITIALE OU DE REDEMARRAGE
       open(unit=IOS_SOL, file=trim(filename_ext), action='read')
       read(IOS_SOL,*) idum
@@ -5080,7 +5171,7 @@ CONTRAITES DE COURRANTS
             call cpu_time(time=ti)
 ! ON FORCE LA MISE-A-JOUR INITIALE     
             call FreeSurfLocalize(MP%TR,MP%SD,i,SOL(1)%DP,err)
-            call FreeSurfUpdate(MP%TR,MP%SD,i,SOL(1)%DP,1,err,.true.)
+            call FreeSurfUpdate(MP%TR,MP%SD,i,SOL(1)%DP,1,err)
 
             call cpu_time(time=tf)
             if(IOS_STATISTICS) 
@@ -5111,9 +5202,680 @@ CONTRAITES DE COURRANTS
       end subroutine  TimeStepUpdate
 !======================================================================!
 !                                                                      !
-!======================================================================!         
- 
+!======================================================================!
+      subroutine DGElSolveur
+     &           (
+     &            MP, e, time, SOL, dSOLdt, SOLCj, RENUM,  
+     &            ResNRMP, dSOLNRMP, SOLNRMP, dSOLNRMINF, P, err
+     &           ) 
+      implicit none
+! ARGUMENTS 
+      type(MultiPhysicsData), pointer                  :: MP 
+      integer                                          :: e 
+      double precision, intent(in)                     :: time
+      double precision, dimension(:), intent(inout)    :: SOL
+      double precision, dimension(:), intent(in)       :: dSOLdt
+      double precision                                 :: SOLCj
+      integer, dimension(:), intent(inout)             :: RENUM 
+      double precision, intent(inout)                  :: ResNRMP
+      double precision, intent(inout)                  :: dSOLNRMP
+      double precision, intent(inout)                  :: SOLNRMP 
+      double precision, intent(inout)                  :: dSOLNRMINF 
+      double precision, intent(in)                     :: P 
+      integer, intent(inout)                           :: err 
+
+! VARIABLES
+      integer                                 :: elNbVert 
+      integer                                 :: elNbEdge
+      integer                                 :: elNbFaceVert
+      integer                                 :: idum 
+      integer                                 :: ind 
+      integer                                 :: i 
+      integer                                 :: j 
+      integer                                 :: k 
+      integer                                 :: n 
+      integer                                 :: eA
+      integer                                 :: flag 
+      integer, dimension(6,4)                 :: FaceNod 
+      integer, dimension(4), parameter        :: NodExclu  = (/4,3,1,2/)
+      integer, dimension(:,:,:), pointer      :: Neighbor  => NULL()  
+      integer, dimension(:,:), pointer        :: TagFace   => NULL() 
+      double precision                        :: ddum 
+      double precision                        :: jac 
+      double precision                        :: val 
+      double precision                        :: FMAX 
+      double precision                        :: FMIN 
+      double precision,dimension(:,:),pointer :: Phi2D
+      character(len=5)                        :: var 
+      logical                                 :: GO 
+
+      type(SharedData), pointer               :: SD
+      type(FluidDynData), pointer             :: FD
+      type(TransportData), pointer            :: TR
+
+!     FONCTIONS
+      double precision                        :: DNRM2
+      external                                :: DNRM2
+
+! INITIALISATION DES STRUCTURES DE DONNEES
+! CA REND LE CODE PLUS LISIBLE
+      SD => MP%SD 
+      FD => MP%FD 
+      TR => MP%TR
+
+! ON CONSTRUIT LA TABLE DE CORRESPONDANCE ENTRE LES FACES ET NOEUDS
+      FaceNod(1:6,1) = (/1,2,3,5,6,7/)
+      FaceNod(1:6,2) = (/1,2,4,5,8,9/)
+      FaceNod(1:6,3) = (/2,3,4,6,9,10/)
+      FaceNod(1:6,4) = (/1,3,4,8,7,10/)
       
+!----------------------------------------------------------------------!
+!                        INFORMATIONS SUR ELEMENT
+
+      call getMeshNeighbor(SD%MD, Neighbor, err)
+      call getMeshTagFace(SD%MD, TagFace, err)
+      elNbVert   = getElNbVert(SD%ED, err)
+      elNbEdge   = getElNbEdge(SD%ED, err)
+      elNbFaceVert = getElNbFaceVert(SD%ED, err)
+      call getMeshElNumbr(SD%MD,e,SD%elNumbr, err)
+      call getMeshElVertex(SD%MD, e, SD%elVert, err)
+      SD%FaceDW(1:3,1:elNbVert) = SD%elVert(1:3,1:elNbVert)
+     
+      if(SD%isDGP2)then 
+        call getMeshElEdgeNodeCoord
+     &         (
+     &          SD%MD, e, 
+     &          SD%FaceDW(1:3,elNbVert+1:elNbVert+elNbEdge), 
+     &          err
+     &         )
+      endif
+
+! CALCULE DE LA TAILLE DE L'ELEMENT E
+      call elDimension(SD%ED, SD%elVert, SD%elDim, err)
+        
+! LA MATRICE DE TRANSFORMATION DES DERIVEES
+      call BkMat(SD%elVert, SD%Bk, jac, err)
+
+! POUR L'INTEGRATION NUMERIQUE
+      SD%absJac3D = abs(jac)
+
+! EVALUATION DES POINTS DE GAUSS SUR L'ELEMENT COURANT
+      call coord2CoordK
+     &  ( 
+     &  SD%Quad3D, SD%nbQuad3D, SD%elVert, SD%Quad3DK, err
+     &  )
+
+! INFORMATIONS SUR LES FACES
+      do i = 1, SD%elNbFace 
+
+! INITIALISATION
+        call DZEROS(3,SD%FaceDW(1:3,elNbVert+elNbEdge+16))
+        SD%BndFace(i) = .false.
+        do j = 1, SD%nbFaceNod
+          ind = FaceNod(j,i)
+          SD%FaceElCoord(i,1:3,j) = SD%FaceDW(1:3,ind)
+          if(j<=elNbFaceVert)then
+            SD%FaceDW(1:3,elNbVert+elNbEdge+16) = 
+     &        SD%FaceDW(1:3,elNbVert+elNbEdge+16) + 
+     &        SD%FaceElCoord(i,1:3,j)
+          endif
+        enddo 
+
+!   COORDONNEES DU BARYCENTRE
+        SD%FaceDW(1:3,elNbVert+elNbEdge+16) = 
+     &               SD%FaceDW(1:3,elNbVert+elNbEdge+16)/3.0d0
+
+! TRANSFERT DES POINTS DE GAUSS DU TRIANGLE 2D SUR LA FACE DU
+! TETRAEDRE 
+        call coord2DCoord3D
+     &       (
+     &        SD%Quad2D, SD%nbQuad2D, 
+     &        SD%FaceElCoord(i,1:3,1:elNbFaceVert), SD%elVert, 
+     &        SD%FaceQuad2D(i,1:3,1:SD%nbQuad2D), err
+     &       ) 
+! CALCUL DU JACOBIEN ET DE LA NORMALE DE LA FACE
+        SD%FaceJac2D(i) = AreaJacobian
+     &                    (
+     &                     SD%FaceElCoord(i,1:3,1:elNbFaceVert),
+     &                     SD%FaceNormal(i,1:3)
+     &                    )
+
+        call DirectionNormal
+     &       (
+     &        SD%FaceNormal(i,1:3),  
+     &        SD%FaceDW(1:3,elNbVert+elNbEdge+16), 
+     &        SD%elVert(1:3,NodExclu(i))
+     &       )
+
+! NOTE LES ELEMENTS SUR LA FRONTIERE
+        eA = Neighbor(e,i,1)
+        if(eA == 0) SD%BndFace(i) = .true.
+
+      enddo
+
+! INITIALISATION DES FACES A RENUMEROTER
+      call IZEROS(SD%elNbFace, RENUM)
+
+!----------------------------------------------------------------------!
+!                           CHAMP DE VITESSE
+      if(getVarDOF(SD%ED, 'U1', err)>0)then
+! LES COEFFICIENTS 
+        i = 1
+        j = FD%nbPhiU
+        call getElVarCoef(SD%ED,'U1',SD%elNumbr,SOL,FD%U(i:j),err)
+         
+        i =   FD%nbPhiU + 1
+        j = 2*FD%nbPhiU
+        call getElVarCoef(SD%ED,'U2',SD%elNumbr,SOL,FD%U(i:j),err)
+          
+        i = 2*FD%nbPhiU + 1
+        j = 3*FD%nbPhiU
+        call getElVarCoef(SD%ED,'U3',SD%elNumbr,SOL,FD%U(i:j),err)
+
+! TRANSFORMATION DES INTERPOLANTS
+        call evalBkNIGrad(FD%UNI, SD%Bk, err)
+        call evalBkNIHes(FD%UNI, SD%Bk, err)
+        call getNI(FD%UNI, FD%PhiU, err)
+        call getBkNIGrad(FD%UNI, FD%BkGradPhiU, err)
+        call getBKNIHes(FD%UNI, FD%BkHesPhiU, err)
+        
+! INTERPOLATION DE U EN TOUT POINT DE GAUSS
+        call VectInterpNI(FD%UNI, FD%U, FD%Uk, err)
+
+! INTERPOLATION DE GRADU EN TOUT POINT DE GAUSS
+        call VectInterpBkNIGrad(FD%UNI, FD%U, FD%GradUk,err)
+
+! INTERPOLATION DE GAMMAU EN TOUT POINT DE GAUSS
+        call VectInterpBkNIGamma(FD%UNI, FD%U, FD%GammaUk,err)
+          
+        n  = 1
+        GO = .false.
+        do i = 1, SD%elNbFace
+
+! EVALUATION DU CHAMP SUR LES POINTS DE GAUSS DE LA FACE
+          call evalNI
+     &         (
+     &          FD%UNI2D, SD%FaceQuad2D(i,1:3,1:SD%nbQuad2D), 
+     &          SD%nbQuad2D, err
+     &         )
+
+          call VectInterpNI
+     &         (
+     &          FD%UNI2D, FD%U, FD%FaceUk(1:3,1:SD%nbQuad2D,i), err
+     &         )
+          
+          call DZEROS(3,SD%FaceDW(1:3,1))
+          do j = 1, SD%nbQuad2D
+            SD%FaceDW(1,1) = SD%FaceDW(1,1) + 
+     &                                FD%FaceUk(1,j,i)
+            SD%FaceDW(2,1) = SD%FaceDW(2,1) + 
+     &                                FD%FaceUk(2,j,i)
+            SD%FaceDW(3,1) = SD%FaceDW(3,1) + 
+     &                                FD%FaceUk(3,j,i)
+          enddo
+          SD%FaceDW(1:3,1) = SD%FaceDW(1:3,1)/SD%nbQuad2D
+
+          SD%FaceDW(5,1) = 
+     &              SD%FaceDW(1,1)*SD%FaceNormal(i,1)+
+     &              SD%FaceDW(2,1)*SD%FaceNormal(i,2)+
+     &              SD%FaceDW(3,1)*SD%FaceNormal(i,3)
+
+! NOTE LES FACES INFLOWS 
+          SD%InflowFace(i) = .false.
+          if(SD%FaceDW(5,1)<0.0d0)then
+            SD%InflowFace(i) = .true.
+            GO = .true.
+          endif 
+
+! ACQUISITION DE LA NUMEROTATION DU OUTFLOW
+! (NECESSAIRE A LA RENUMEROTATION DES ELEMENTS)
+          if(.not. SD%InflowFace(i))then 
+            eA = Neighbor(e,i,1)
+            if(eA/=0)then 
+              RENUM(n) = eA 
+              n = n + 1
+            endif
+          endif
+        enddo 
+
+      elseif(SD%Transport .and. TR%DG)then
+! ON DEMANDE LA VITESSE DE L'UTILISATEUR
+        call UserDefVar
+     &       (
+     &        'U1', SD%nbQuad3D, SD%Quad3DK, time, FD%Uk(1,:)
+     &       )
+       
+        call UserDefVar
+     &       (
+     &        'U2', SD%nbQuad3D, SD%Quad3DK, time, FD%Uk(2,:)
+     &       )
+       
+        call UserDefVar
+     &       (
+     &        'U3', SD%nbQuad3D, SD%Quad3DK, time, FD%Uk(3,:)
+     &       )
+
+        n  = 1 
+        GO = .false.
+        do i = 1, SD%elNbFace
+
+! EVALUATION DU CHAMP SUR LES POINTS DE GAUSS DE LA FACE
+! EVALUATION DES POINTS DE GAUSS SUR L'ELEMENT COURANT
+          call coord2CoordK
+     &        ( 
+     &         SD%FaceQuad2D(i,1:3,1:SD%nbQuad2D), SD%nbQuad2D, 
+     &         SD%elVert, SD%FaceDW(1:3,1:SD%nbQuad2D), err
+     &        )
+          call UserDefVar
+     &         (
+     &          'U1', SD%nbQuad2D, SD%FaceDW(1:3,1:SD%nbQuad2D), 
+     &          time, FD%FaceUk(1,1:SD%nbQuad2D,i)
+     &         )
+       
+          call UserDefVar
+     &         (
+     &          'U2', SD%nbQuad2D, SD%FaceDW(1:3,1:SD%nbQuad2D), 
+     &          time, FD%FaceUk(2,1:SD%nbQuad2D,i)
+     &         )
+       
+          call UserDefVar
+     &         (
+     &          'U3', SD%nbQuad2D, SD%FaceDW(1:3,1:SD%nbQuad2D), 
+     &          time, FD%FaceUk(3,1:SD%nbQuad2D,i)
+     &         )
       
+! NOTE LES FACES INFLOWS 
+          call DZEROS(3, SD%FaceDW(1:3,1))
+          SD%InflowFace(i) = .false.
+          do j = 1, SD%nbQuad2D
+            SD%FaceDW(1,1) = SD%FaceDW(1,1) + 
+     &                                FD%FaceUk(1,j,i)
+            SD%FaceDW(2,1) = SD%FaceDW(2,1) + 
+     &                                FD%FaceUk(2,j,i)
+            SD%FaceDW(3,1) = SD%FaceDW(3,1) + 
+     &                                FD%FaceUk(3,j,i)
+          enddo
+          SD%FaceDW(1:3,1) =SD%FaceDW(1:3,1)/SD%nbQuad2D
+
+          SD%FaceDW(5,1) = 
+     &              SD%FaceDW(1,1)*SD%FaceNormal(i,1)+
+     &              SD%FaceDW(2,1)*SD%FaceNormal(i,2)+
+     &              SD%FaceDW(3,1)*SD%FaceNormal(i,3)
+  
+          if(SD%FaceDW(5,1)<0.0d0)then
+            SD%InflowFace(i) = .true.
+            GO = .true.
+          endif
+
+! ACQUISITION DE LA NUMEROTATION DU OUTFLOW
+! (NECESSAIRE A LA RENUMEROTATION DES ELEMENTS)
+          if(.not. SD%InflowFace(i))then 
+            eA = Neighbor(e,i,1)
+            if(eA/=0)then 
+              RENUM(n) = eA 
+              n = n + 1
+            endif
+          endif
+        enddo 
+
+      endif 
+
+! S'IL Y A AU MOINS UNE FACE INFLOW, ON RESOUT
+      if(GO)then 
+
+!----------------------------------------------------------------------!
+!         LA PSEUDO-CONCENTRATION OU EQ HYPERBOLIQUE GENERALE
+
+        if(getVarDOF(SD%ED,'F1',err)>0 .and. TR%DG)then
+
+          do i = 1, MAX(SD%nbFluid - 1,1)
+
+            var = 'F1'
+            if(i == 2) var = 'F2'
+
+! COEFFICIENTS
+            call getElVarCoef(SD%ED,var,SD%elNumbr,SOL,TR%F(:,i),err)
+
+! TRANSFORMATION DES INTERPOLANTS
+            if(i==1)then 
+                call evalBkNIGrad(TR%FNI, SD%Bk, err)
+                call evalBkNIHes(TR%FNI, SD%Bk, err)
+                call getNI(TR%FNI, TR%PhiF, err)
+                call getBkNIGrad(TR%FNI, TR%BkGradPhiF, err)
+                call getBKNIHes(TR%FNI, TR%BkHesPhiF, err)
+            endif
+
+! CAS TRANSITOIRE
+            if(SD%Unsteady)then
+              call getElVarCoef
+     &             (
+     &              SD%ED,var,SD%elNumbr,dSOLdt,TR%DFDT(:,i),err
+     &             )
+            
+! INTERPOLATION DE LA DERIVEE 
+              call InterpNI(TR%FNI,TR%dFdt(:,i),TR%dFkdt(:,i),err)
+            endif
+
+! INTERPOLATION DE LA PSEUDO CONCENTRATION
+            call InterpNI(TR%FNI,TR%F(:,i),TR%Fk(:,i),err)
+
+! FORCES DEFINIES PAR L'UTILISATEUR
+! EVALUATION DE LA FORCE EN TOUT POINT DE GAUSS 
+            if(SD%Transport .and. TR%ExtForce)then 
+              call TransportExtForce
+     &             (
+     &              SD%nbQuad3D, SD%Quad3DK, time, TR%ExtForcek
+     &             )
+!             if(diff) TR%DExtForcek(1:ELDOF,1:SD%nbQuad3D) = 0.0d0
+! PROJECTION DU TERME DE FORCE AU SENS DE L2
+              call L2Projection
+     &            (
+     &              SD%elMat, SD%elRHS, SD%FaceDW(1:TR%nbPhiF,1),
+     &              SD%nbQuad3D, SD%weight3D, TR%FNI, TR%ExtForcek, 
+     &              TR%nbPhiF, TR%PhiF, err
+     &            )
+            endif
+! ON CHERCHE LES INDICES DES NOEUDS DES ELEMENTS PARTAGEANT UNE FACE 
+! CORRESPONDANTES AU NOEUD DE L'ELEMENT COURANT    
+            do j = 1, SD%elNbFace
+              call DZEROS(TR%nbPhiF,SD%FaceDDLNeighbor(1:TR%nbPhiF,j))
+            enddo
+
+            call getMeshFluxTable
+     &          (
+     &           SD%MD, var, e, SD%elNbFace, TR%nbPhiF,  
+     &           SD%FaceIW(1:TR%nbPhiF,1:SD%elNbFace), err
+     &          )
+
+            do n = 1, SD%elNbFace 
+              flag = 0
+              do j = 1, SD%nbFaceNod 
+                idum = FaceNod(j,n)
+
+                if(SD%BndFace(n))then
+                  call Dirichlet
+     &                 (
+     &                  var, TagFace(e,n), SD%FaceElCoord(n,1:3,j), 
+     &                  time, flag, val
+     &                 )
+
+                  if(flag/=0)then
+                    SD%FaceDDLNeighbor(idum,n) = val 
+                    SD%FaceIW(50,idum) = flag
+                  endif
+                endif
+                if(flag ==0)then 
+
+                  ind = SD%FaceIW(idum,n)
+                  SD%FaceDDLNeighbor(idum,n) = SOL(ind)
+
+                endif
+              enddo
+
+              if(i==1)then
+! EVALUATION DE W SUR LES POINTS DE GAUSS DE LA FACE
+                call evalNI
+     &               (
+     &                TR%FNI2D, SD%FaceQuad2D(n,1:3,1:SD%nbQuad2D), 
+     &                SD%nbQuad2D, err
+     &               )
+                call getNI(TR%FNI2D, Phi2D, err)
+                do j = 1, TR%nbPhiF 
+                  do k = 1, SD%nbQuad2D
+                    TR%phiF2D(n,j,k) = Phi2D(j,k)
+                  enddo 
+                enddo
+              endif
+
+            enddo 
+
+! ASSEMBLAGE 
+!   INITIALISATION 
+            do j = 1, TR%nbPhiF
+              call DZEROS(TR%nbPhiF, SD%elMat(1:TR%nbPhiF,j))
+            enddo
+            call DZEROS(TR%nbPhiF, SD%elRHS)
+
+            call Transport
+     &         (
+     &      TR%RW, SD%ED, TR%F(:,i), TR%dFdt(:,i), SD%FaceDDLNeighbor, 
+     &      TR%PhiF, TR%PhiF2D, SD%InflowFace, TR%BkGradPhiF, TR%nbPhiF, 
+     &      TR%Fk(:,i), TR%dFkdt(:,i), TR%GradFk(:,:,i), i, FD%PhiU,
+     &      FD%BkGradPhiU, FD%nbPhiU, FD%Uk, FD%FaceUk, FD%UNI, 
+     &      SD%unsteady, SOLCj, time, TR%ExtForce, TR%ExtForcek, 
+     &      TR%DExtForcek, TR%Masse, TR%SUPG, TR%DG, SD%Adim,  
+     &      SD%nbQuad3D, SD%Weight3D, SD%absJac3D, SD%elDim, 
+     &      SD%elNbFace, SD%FaceNormal, SD%nbQuad2D, SD%Weight2D, 
+     &      SD%FaceJac2D, .true., .false., SD%elMat, SD%elRHS, err
+     &         )
+
+! RESOLUTION 
+            call DGSolveMat
+     &          (
+     &            SD%FaceDW(1,1:TR%nbPhiF), 
+     &            SD%FaceDW(2,1:TR%nbPhiF), 
+     &            SD%elMAT(1:TR%nbPhiF,1:TR%nbPhiF), 
+     &            SD%elRHS(1:TR%nbPhiF), 
+     &            SD%FaceDW(3,1:TR%nbPhiF), 
+     &            SD%FaceDW(4,1:TR%nbPhiF),
+     &            SD%FaceDW(5,1:TR%nbPhiF), TR%nbPhiF, 10, 
+     &            1.0d-8, err
+     &          )
+    
+! APPLICATION DE LA CORRECTION
+            SD%FaceDW(1,1:TR%nbPhiF) = TR%F(1:TR%nbPhiF,i) +
+     &                       SD%FaceDW(3,1:TR%nbPhiF) 
+
+
+! POST-PROCESSING
+!   APPLICATION DU SLOPE LIMITER
+            if(TR%DGSL)then
+              call getPseudoConcPCMaxMin(FMAX, FMIN)
+              call slopeLimiter
+     &             (
+     &              TR%RW, TR%FNI, SD%FaceDW(1,1:TR%nbPhiF), 
+     &              TR%nbPhiF, FMAX, FMIN, SD%nbQuad3D, SD%weight3D, err        
+     &             )
+              SD%FaceDW(3,1:TR%nbPhiF) = TR%F(1:TR%nbPhiF,i) -
+     &                                   SD%FaceDW(1,1:TR%nbPhiF)
+            else    
+!   CALCUL DE LA NORME DU RESIDU
+              ddum = DNRM2(TR%nbPhiF,SD%elRHS(1:TR%nbPhiF),1)
+              ResNRMP = sqrt(ResNRMP**2.0d0+ddum**2.0d0)  
+
+            endif
+!   ACTUALISE LA SOLUTION
+            TR%F(1:TR%nbPhiF,i) = SD%FaceDW(1,1:TR%nbPhiF)
+           
+!   CALCUL DES NORMES
+            dSOLNRMP = 
+     &            sqrt(dSOLNRMP**P+
+     &            DNRM2(TR%nbPhiF,SD%FaceDW(3,1:TR%nbPhiF),1)**P) 
+            SOLNRMP = 
+     &       sqrt(SOLNRMP**P+DNRM2(TR%nbPhiF,TR%F(1:TR%nbPhiF,i),1)**P)
+            ddum = DNRMINF(TR%nbPhiF, SD%FaceDW(3,1:TR%nbPhiF))
+            if(ddum>dSOLNRMINF) dSOLNRMINF = ddum
+
+!   ON INSERE DANS SOL
+            call putElVarCoef
+     &           (
+     &            SD%ED, var, SD%elNumbr, SOL, TR%F(1:TR%nbPhiF,i), err
+     &           ) 
+
+          enddo
+
+        endif
+
+!----------------------------------------------------------------------!
+!               VISCOELASTICITE
+
+!     if(getVarDOF(SD%ED,'T11',err)>0 .and. FD%isViscoDG)then
+! 
+!       do i = 1, 6
+! ! ON CHERCHE LES INDICES DES NOEUDS DES ELEMENTS PARTAGEANT UNE FACE 
+! ! CORRESPONDANTES AU NOEUD DE L'ELEMENT COURANT
+!         var = 'T11' 
+!         if(i==2) var = 'T12'
+!         if(i==3) var = 'T13'
+!         if(i==4) var = 'T22'
+!         if(i==5) var = 'T23'
+!         if(i==6) var = 'T33'
+
+!         idum = idum + FD%nbPhiTij 
+        
+!           call getMeshFluxTable
+!    &          (
+!    &           SD%MD, var, e, SD%elNbFace, FD%nbPhiTij,  
+!    &           SD%FaceDW(1:TR%nbPhiF,1:SD%elNbFace), err
+!    &          )
+
+!       do j = 1, FD%nbPhiTij
+!           do n = 1, SD%elNbFace 
+!             ind = SD%FaceDW(j,n)
+!             SD%FaceDDLNeighbor(idum+j,n) = SOL(ind)
+!           enddo
+!         enddo 
+!       enddo
+
+!     endif 
+
+      endif
+
+
+
+! DEALLOCATION/NULLIFY
+      nullify(Neighbor)
+      nullify(TagFace)
+      nullify(SD)
+      nullify(FD)
+      nullify(TR)
+
+      end subroutine DGElSolveur
+!======================================================================!
+!                                                                      !
+!======================================================================!
+      subroutine DGSolveMat
+     &           (
+     &            W1, W2, MAT, RHS, dSOL, L, R, D, n, tol, err
+     &           )
+      implicit none 
+!     ARGUMENT(S)
+      double precision, dimension(:), intent(inout)     :: W1
+      double precision, dimension(:), intent(inout)     :: W2 
+      double precision, dimension(:,:), intent(inout)   :: MAT 
+      double precision, dimension(:), intent(inout)     :: RHS 
+      double precision, dimension(:), intent(inout)     :: dSOL 
+      double precision, dimension(:), intent(inout)     :: L 
+      double precision, dimension(:), intent(inout)     :: R
+      integer, intent(in)                               :: D
+      integer,intent(in)                                :: n
+      double precision,intent(in)                       :: tol
+      integer,intent(inout)                             :: err
+
+!     VARIABLE(S) 
+      integer                                           :: i 
       
+! STABILISATION NUMERIQUE DU MEMBRE DE DROITE 
+! EN D'AUTRES TERMES, SI LA COMPOSANTE I DU MEMBRE DE DROITE EST PLUS 
+! PETITE QUE LE EPSILON MACHINE, C'EST 0.0D0.
+      do i = 1, D
+         if(abs(RHS(i)) < epsilon(1.0d0)) RHS(i) = 0.0d0
+      enddo
+      
+! 1) RESCALING DE LA MATRICE
+      call RESCALEMAT(D, Mat(1:D,1:D), L(1:D), R(1:D), err)
+
+! 2) Application sur elRHS => inv(D1_hat)*elRHS
+      do i = 1, D
+        RHS(i) = RHS(i)/L(i)
+      enddo
+
+! 3) Resolution locale
+      call DLUFACTORIZE(D, Mat(1:D,1:D), err)
+
+      call DLUITERREF
+     &     (
+     &     D, W1(1:D), W2(1:D), Mat(1:D,1:D), dSOL(1:D),
+     &     RHS(1:D), n, tol, err
+     &     )
+
+! 4) Recuperation de la solution
+      do i = 1, D
+        dSOL(i) = dSOL(i)/R(i)
+      enddo
+      
+      err = OK()
+      return
+      end subroutine DGSolveMat
+!======================================================================!
+!                                                                      !
+!======================================================================! 
+      subroutine L2Projection
+     & (
+     &  Mat, RHS, W, nbQuad3D, weight3D, NI, Vk, nbPhiW, PhiW3D, err
+     & )
+      implicit none 
+! ARGUMENT(S)
+      double precision, dimension(:,:), intent(inout)     :: Mat 
+      double precision, dimension(:), intent(inout)       :: RHS
+      double precision, dimension(:), intent(inout)       :: W 
+      integer, intent(in)                                 :: nbQuad3D
+      double precision, dimension(:),intent(in)           :: weight3D
+      type(NodalInterp), intent(inout)                    :: NI 
+      double precision, dimension(:),intent(inout)        :: Vk
+      integer, intent(in)                                 :: nbPhiW
+      double precision, dimension(:,:),intent(in)         :: PhiW3D
+      integer, intent(out)                                :: err
+
+! VARIABLE
+      integer                                             :: k
+      integer                                             :: n
+
+! INITIALISATION
+      do k = 1, nbPhiW
+        call DZEROS(nbPhiW, Mat(1:nbPhiW,k))
+      enddo
+
+      call DZEROS(nbPhiW, W)
+      call DZEROS(nbPhiW, RHS(1:nbPhiW))
+      
+! ON PROJETTE V SUR L'ESPACE DE W
+! CONSTRUCTION DE Phi_iPhi_j
+      do n = 1, nbPhiW
+
+        call DZEROS(nbPhiW, W(1:nbPhiW))
+        do k = 1, nbQuad3D
+          W(1:nbPhiW) = W(1:nbPhiW) + PhiW3D(n,k)*
+     &        PhiW3D(1:nbPhiW,k)*weight3D(k)
+          RHS(n) = RHS(n) + Vk(k)*PhiW3D(n,k)*weight3D(k)
+        enddo
+
+        Mat(1:nbPhiW, n) = W(1:nbPhiW)
+      enddo
+
+! STABILISATION NUMERIQUE DU MEMBRE DE DROITE 
+! EN D'AUTRES TERMES, SI LA COMPOSANTE I DU MEMBRE DE DROITE EST PLUS 
+! PETITE QUE LE EPSILON MACHINE, C'EST 0.0D0.
+      do n = 1, nbPhiW
+        if(abs(RHS(n)) < epsilon(1.0d0)) RHS(n) = 0.0d0
+      enddo
+! ATTENTION : ON NE CONSIDERE PAS LE JACOBIEN 3D PUISQUE ANALYTIQUEMENT
+!             IL SE SIMPLIFIE
+      
+! RESOLUTION ET ACQUISITION DES COEFFICIENTS
+      call DLUFACTORIZE(nbPhiW, Mat(1:nbPhiW,1:nbPhiW), err)
+      call DLUSOLVE
+     &     (
+     &     nbPhiW, Mat(1:nbPhiW,1:nbPhiW), W(1:nbPhiW), 
+     &     RHS(1:nbPhiW), err)
+
+! INTERPOLATION AUX POINTS DE GAUSS 3D
+      call InterpNI(NI, W, Vk, err)
+
+      err = OK()
+      return
+      end subroutine L2Projection
+!======================================================================!
+!                                                                      !
+!======================================================================!      
       end module GlobalEquationsMod

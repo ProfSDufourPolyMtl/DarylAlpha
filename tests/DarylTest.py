@@ -67,16 +67,17 @@ def DarylTestMain():
 	NSEquation    = ['problem' , 'problem']
 	
 	HTProblem     = ['heat'   , 'heatUnstdDiff', 'heatConvect', 'boussNatConv']
-	HTEquation    = ['problem', 'problem'      , 'problem', 	'problem']
+	HTEquation    = ['problem', 'problem'      , 'problem'    , 'problem'     ]
 
-	TRProblem     = ['transport', 'hyperConvect', 'hyperMass', 'hyperUnstd']
-	TREquation    = ['problem'  ,  'problem'    , 'problem'  , 'problem']
+	TRProblem     = ['transport', 'hyperConvect', 'hyperMass', 'hyperUnstd', 'hyperConvectDG', 'hyperMassDG', 'hyperUnstdDG']
+	TREquation    = ['problem'  ,  'problem'    , 'problem'  , 'problem'   ,'problem'        , 'problem'    , 'problem']
+
 	
 	MXProblem     = ['ampere' , 'ampere_current']
 	MXEquation    = ['problem', 'problem'   ]
 	
-	MixedProblem  = ['pois2fluids']
-	MixedEquation = ['problem']
+	MixedProblem  = ['pois2fluids', 'pois3fluids', 'pois2fluidsDG', 'pois3fluidsDG']
+	MixedEquation = ['problem'    , 'problem'	 , 'problem'	  , 'problem'      ]
 	
 	problem  = []
 	equation = []

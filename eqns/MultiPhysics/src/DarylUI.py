@@ -669,10 +669,15 @@ class DarylDisplay:
 
 # EQUATION DE TRANSPORT
 		TRSUPG   = []
+		TRDG     = []
 		RECOVERY = []
+		TRSL     = []
 		StabTitle = urwid.Text( [('subtitle',"Stabilisation")])
-		TR_SUPG    = self.create_radio_button(TRSUPG, 'SUPG', True, self.set_TR_SUPG_event)
-		
+		self.TR_SUPG_CheckBox=urwid.CheckBox("SUPG", self.TR_SUPG.upper()=='.TRUE.', False, on_state_change=self.set_TR_SUPG_event)
+		DGTitle = urwid.Text( [('subtitle',"Methode DG")])
+		self.TR_DG_CheckBox=urwid.CheckBox("DG", self.TR_DG.upper()=='.TRUE.', False, on_state_change=self.set_TR_DG_event)
+		self.TR_DG_SL_CheckBox=urwid.CheckBox("Limiteur de pente", self.TR_DG_SL.upper()=='.TRUE.', False, on_state_change=self.set_TR_DG_SL_event)
+		self.TR_DG_SL_Type1 = self.create_radio_button(TRSL, 'ZHANG-SHU', self.TR_DG_SL_Type=='ZHANG-SHU', self.TR_DG_SL_Type_event)
 		ParamTitle = urwid.Text( [('subtitle',"Parametres")])
 		TR_eps     = self.create_edit("eps              : ", self.TR_eps, self.edit_TR_eps_event)
 		TR_DIFFTOL = self.create_edit("diffusion tol    : ", self.TR_DIFFTOL, self.edit_TR_DIFFTOL_event)
@@ -695,7 +700,7 @@ class DarylDisplay:
 		EM_eps = self.create_edit("    eps : ", self.EM_eps, self.edit_EM_eps_event)
 		
 		pile1 = urwid.Pile([FD_BoussRefTemp],focus_item=0)
-		pile3 = urwid.Pile([StabTitle, TR_SUPG, BlankTitle, ParamTitle, TR_eps, TR_DIFFTOL, TR_NbFluid, BlankTitle, TR_Recovery, SLF, DLF, QF, MR, DL2P], focus_item=4)
+		pile3 = urwid.Pile([StabTitle, self.TR_SUPG_CheckBox, BlankTitle, DGTitle, self.TR_DG_CheckBox, BlankTitle, self.TR_DG_SL_CheckBox, self.TR_DG_SL_Type1, BlankTitle, ParamTitle, TR_eps, TR_DIFFTOL, TR_NbFluid, BlankTitle, TR_Recovery, SLF, DLF, QF, MR, DL2P], focus_item=4)
 		pile4 = urwid.Pile([self.EM_Mixte_CheckBox, BlankTitle, self.EM_Regularisee_CheckBox, EM_eps], focus_item=0)
 		
 		output = urwid.Columns([pile1, Blank, pile3, pile4], 0, focus_column=0)
@@ -710,6 +715,22 @@ class DarylDisplay:
 			self.TR_SUPG = '.true.'
 		else:
 			self.TR_SUPG = '.false.'
+
+	def set_TR_DG_event(self, rb, state):
+		if state:
+			self.TR_DG = '.true.'
+		else:
+			self.TR_DG = '.false.'
+
+	def set_TR_DG_SL_event(self, rb, state):
+		if state:
+			self.TR_DG_SL = '.true.'
+		else:
+			self.TR_DG_SL = '.false.'	
+				
+	def TR_DG_SL_Type_event(self, rb, state):
+		if state:
+			self.TR_DG_SL_Type   = rb.get_label()
 			
 	def edit_TR_eps_event(self, w, text):
                 self.TR_eps = text
@@ -1385,8 +1406,13 @@ class DarylDisplay:
                 maxNewton = self.create_edit("maxNewton          : ", self.maxNewton, self.edit_maxNewton_event)
                 
                 PrecDeg   = self.create_edit("Degre de precision : ", self.PrecDeg, self.edit_PrecDeg_event)
+		DGTitle = urwid.Text( [('subtitle',"DG Solveur")])
+		SolTol1   = self.create_edit("SolTol             : ", self.DGSolTol, self.edit_DGSolTol_event)
+                ResTol1    = self.create_edit("ResTol             : ", self.DGResTol, self.edit_DGResTol_event)
                 
-		pile1 = urwid.Pile([SolTol,ResTol,maxPicard,maxNewton,PrecDeg], focus_item=0)
+		maxPicard1 = self.create_edit("maxPicard          : ", self.DGmaxIter, self.edit_DGmaxIter_event)
+                
+		pile1 = urwid.Pile([SolTol,ResTol,maxPicard,maxNewton,PrecDeg,BlankTitle,DGTitle,SolTol1,ResTol1,maxPicard1], focus_item=0)
 		
 		
 		solver = urwid.Columns([pile1, Blank, Blank, Blank],0, focus_column=0)
@@ -1409,6 +1435,15 @@ class DarylDisplay:
 		
 	def edit_PrecDeg_event(self, w, text):
                 self.PrecDeg = text
+		
+	def edit_DGSolTol_event(self, w, text):
+		self.DGSolTol = text
+		
+	def edit_DGResTol_event(self, w, text):
+		self.DGResTol = text
+		
+	def edit_DGmaxIter_event(self, w, text):
+		self.DGmaxIter = text
 		
 	
 #======================================================================#
@@ -1565,7 +1600,7 @@ class DarylDisplay:
 		self.TR_SUPG            = '.TRUE.'
 		self.TR_DG              = '.FALSE.'
 		self.TR_DG_SL           = '.FALSE.'
-		self.TR_DG_SL_Type      = 'NONE'
+		self.TR_DG_SL_Type      = 'ZHANG-SHU'
 		self.TR_eps             = '1.0d-1'
 		self.TR_DIFFTOL         = '1.0d6'
 		self.TR_Recovery        = 'DL2P'

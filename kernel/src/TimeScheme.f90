@@ -271,7 +271,7 @@
          i = ceiling(TSD%t(1)/TSD%dt0)
          TSD%tdt0 = i*TSD%dt0 
       endif 
-      
+
       TSD%nbPhi = TSD%Order 
 
 ! CONSTRUCTION DES TABLES DES DIFFERENCES DIVISEES
@@ -400,7 +400,7 @@
          else
             TSD%nbPhi = MIN(TSD%nbPhi+1,MAXNBSOL)
             ptr => TSD%phi(TSD%nbPhi)%DP
-            
+
             do i = TSD%nbPhi,2,-1
                TSD%t(i) = TSD%t(i-1)
                TSD%phi(i)%DP => TSD%phi(i-1)%DP
