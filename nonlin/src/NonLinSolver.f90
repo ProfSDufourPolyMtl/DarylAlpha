@@ -1690,7 +1690,6 @@
       double precision                          :: errRel   
       character(len=5)                          :: var
       character(len=CST_BUFFLEN)                :: from
-      character(len=CST_BUFFLEN)                :: message = ''     
       integer                                   :: nbDOF
       double precision, parameter               :: tol = 1.0d-8
       integer, parameter                        :: nbIterRef = 10
@@ -1698,21 +1697,25 @@
       integer                                   :: idum
       integer, dimension(4)                     :: RENUM
       logical                                   :: GOON
+      logical                                   :: message
 
 ! FORMAT D'AFFICHAGE
 1000  format
      &  (
      &  'iter     ||duk||      ||duk||/||uk||  ||RHS||      ||duk||inf'
      &  )
-1001  format(i0,t8,e12.4,1x,e12.4,4x,e12.4,1x,e12.4)     
+1001  format(2x,'GD',1x,i0,t8,e12.4,1x,e12.4,4x,e12.4,1x,e12.4)     
+      
+      message = .false. 
 ! INITIALISATION
       from = 'NSEDGSOLVER'   
-
-      write(IOS_STDOUT,*)
-      write(IOS_STDOUT,'(a)') '     DG SOLVER'
-      write(IOS_STDOUT,'(a)') '--------------------'
-      write(IOS_STDOUT,*)
-      write(IOS_STDOUT,1000)
+      if(message)then
+        write(IOS_STDOUT,*)
+        write(IOS_STDOUT,'(a)') '     DG SOLVER'
+        write(IOS_STDOUT,'(a)') '--------------------'
+        write(IOS_STDOUT,*)
+        write(IOS_STDOUT,1000)
+      endif
 
 ! RESOLUTION DE DG SUR LES ELEMENTS
       iterNb     = 0
@@ -1792,15 +1795,17 @@
      &     (
      &      NLS%DGindElCheck, NLS%DGElCheck, NLS%DGElRenum, err
      &     )
-      write(IOS_STDOUT,'(a)') '     DG SOLVER DONE'
-      write(IOS_STDOUT,'(a)') '-------------------------'
-      write(IOS_STDOUT,'(a)') '-------------------------'
-      write(IOS_STDOUT,1000)      
-      write(IOS_STDOUT,1001) 
+      if(message)then
+        write(IOS_STDOUT,'(a)') '     DG SOLVER DONE'
+        write(IOS_STDOUT,'(a)') '-------------------------'
+        write(IOS_STDOUT,'(a)') '-------------------------'
+        write(IOS_STDOUT,1000)      
+        write(IOS_STDOUT,1001) 
      &              iterNb, dSOLNRMP, errRel, ResNRMP,dSOLNRMINF
-      write(IOS_STDOUT,*)
-      write(IOS_STDOUT,*)
-      write(IOS_STDOUT,'(a)') '-------------------------'
+        write(IOS_STDOUT,*)
+        write(IOS_STDOUT,*)
+        write(IOS_STDOUT,'(a)') '-------------------------'
+      endif
       
       
       err = OK()

@@ -2250,7 +2250,6 @@
      &   TR%GradFHat(1:SD%nbQuad3D,i,FID)*DeltaDirac()
       enddo
 
-
 ! LIBERATION DE LA MEMOIRE
       deallocate(Curv)
       nullify(Curv)
