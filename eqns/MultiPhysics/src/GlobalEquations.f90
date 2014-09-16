@@ -30,12 +30,11 @@
 !----------------------------------------------------------------------!
 ! CONSTANTE CONTENANT LE NOMBRE MAXIMAL DE DEGRE DE LIBERTE LOCAL.
       integer, parameter, private                      :: TRLEVEL   = 2
-      integer, parameter, private                      :: MAXOPTVAR = 32
-      character(len=16),dimension(32),private,parameter:: OptVarName=
+      integer, parameter, private                      :: MAXOPTVAR = 23
+      character(len=16),dimension(23),private,parameter:: OptVarName=
      & (/'NS_MU           ',
      &   'NS_NU_T         ',
      &   'NS_RHO          ',
-     &   'NS_ALPHA        ',
      &   'GAMMA_U_12      ',
      &   'GAMMA_U_13      ',
      &   'GAMMA_U_23      ',
@@ -55,15 +54,7 @@
      &   'CURL_H_1        ',
      &   'CURL_H_2        ',
      &   'CURL_H_3        ',
-     &   'DIV_H           ',
-     &   '                ',
-     &   '                ',
-     &   '                ',
-     &   '                ',
-     &   '                ',
-     &   '                ',
-     &   '                ',
-     &   '                '/) 
+     &   'DIV_H           '/) 
 !======================================================================!
 ! STRUCTURES DE DONNEES                                                !
 !======================================================================!      
@@ -114,7 +105,7 @@
       double precision, dimension(32)           :: Adim         = 1.0d0
       
 ! IMPRESSION      
-      logical, dimension(32)                    :: OptVar       =.false. 
+      logical, dimension(23)                    :: OptVar       =.false. 
       
 ! INTERPOLANTS
       type(NodalInterp)                         :: P1NI
@@ -578,15 +569,15 @@
       endif
 
 ! ADIMENSIONALISATION
-      SD%Adim      = Adim
-      SD%OptVar    = .false.
-!       SD%OptVar(3) = .true.
+      SD%Adim   = Adim
+      SD%OptVar = OptVar
+
 ! VARIABLES OPTIONNELLES
-!       do i = 1, MAXOPTVAR
-!          if(SD%OptVar(i))then 
-!             call AddMeshOptional(SD%MD, trim(OptVarName(i)), err)
-!          endif
-!       enddo
+      do i = 1, MAXOPTVAR
+         if(SD%OptVar(i))then 
+            call AddMeshOptional(SD%MD, trim(OptVarName(i)), err)
+         endif
+      enddo
            
 ! CONNECTION AUX TABLES DE QUADRATURES ET ALLOCATION NECESSAIRE
       SD%nbQuad3D = getQuadNbPoint(SD%QD, 3, err)
@@ -794,7 +785,7 @@
       FD%DnuTurbk = 0.0d0
             
 ! TERMES DE FORCES (SOURCES) 
-      idum = MAX(SD%nbFluid - 1, 1)
+      idum = MAX(SD%nbFluid, 1)
       allocate(FD%Gravityk(3,MAXQUAD), stat=err)
       
       if(err==0) allocate(FD%CapForcek(3,MAXQUAD,idum), stat=err)
@@ -2242,12 +2233,13 @@
      &   SD%MD,SD%ED,Curv,SamplePt,FD%kappa(:,FID),err
      &   )
 
-! EVALUATION DE LA FORCE CAPILLAIRE
+! EVALUATION DE LA FORCE CAPILLAIRE 
+! NOTE : SEULEMENT GAMMA CONSTANT EST GERE
       call SurfaceTension(SD%PD,SD%nbQuad3D,FID,1,FD%gammak(:,FID),err)
       do i = 1, nbGeoNode
-         FD%CapForceGeoCoef(1:SD%nbQuad3D,i,FID) = 
-     &   FD%gammak(1:SD%nbQuad3D,FID)*FD%kappa(i,FID)*
-     &   TR%GradFHat(1:SD%nbQuad3D,i,FID)*DeltaDirac()
+         FD%CapForceGeoCoef(1:3,i,FID) = 
+     &   FD%gammak(1,FID)*FD%kappa(i,FID)*
+     &   TR%GradFHat(1:3,i,FID)*DeltaDirac()
       enddo
 
 ! LIBERATION DE LA MEMOIRE
@@ -3130,6 +3122,9 @@
 
 ! INTERPOLATION DE h EN TOUT POINT DE Quad
          call InterpBkVI(EM%HVI, EM%H, EM%Hk, err)
+         
+! INTERPOLATION DE h EN TOUT POINT DE Quad
+         call InterpBkVIGrad(EM%HVI, EM%H, EM%GradHk, err)
 
 ! INTERPOLATION DE CURLH EN TOUT POINT DE Quad
          call InterpBkVICurl(EM%HVI,EM%H,EM%CurlHk,err)
@@ -3793,6 +3788,7 @@ CONTRAITES DE COURRANTS
       integer                                   :: nbPsi
       double precision                          :: jac
       integer                                   :: idum
+      integer                                   :: elnbEdge
       
 ! ATTENTION ICI J'UTILISE LE FAIT QUE JE SAIS QUE P1DISC A 4 FONCTIONS
 ! D'INTERPOLATION. CE N'EST PAS PROPRE COMME FACON DE FAIRE, MAIS CA 
@@ -3862,7 +3858,7 @@ CONTRAITES DE COURRANTS
       write(IOS_SOL, '(i0)') nbDOF
            
 ! GESTION DU REDEMARRAGE
-      nbOptDOF = 0!GetMeshNbOptDOF(MP%SD%MD)
+      nbOptDOF = GetMeshNbOptDOF(MP%SD%MD)
       if(present(restart))then
          if(restart) nbOptDOF = 0
       endif
@@ -3877,651 +3873,852 @@ CONTRAITES DE COURRANTS
 
 ! LES VARIABLES OPTIONNELLES
 ! GESTION DU REDEMARRAGE
-      nbOpt = 0!getMeshNbOptional(MP%SD%MD)
+      nbOpt = getMeshNbOptional(MP%SD%MD)
       if(present(restart))then
          if(restart) nbOpt = 0
       endif
 
-!       if(nbOpt > 0)then
-! ! CONSTRUCTION DE LA MATRICE DE PROJECTION
-!          a       =  1.0d0/6.0d0
-!          b       =  1.0d0/160.d0
-!          c       = -1.0d0/480.0d0
-!         
-!          ProjMat = (/a, 0.0d0, b, 0.0d0, c, b, 0.0d0, c, c, b/)
-!          call DLLTFACTORIZE(4,ProjMat,err)
-!          
-! ! RECUPERATION DE DONNEES         
-!          elNbVert  = getElNbVert(MP%SD%ED,err)
-!          nbElement = getMeshNbElement(MP%SD%MD, err)
+      if(nbOpt > 0)then
+! CONSTRUCTION DE LA MATRICE DE PROJECTION
+         a       =  1.0d0/6.0d0
+         b       =  1.0d0/160.d0
+         c       = -1.0d0/480.0d0
+        
+         ProjMat = (/a, 0.0d0, b, 0.0d0, c, b, 0.0d0, c, c, b/)
+         call DLLTFACTORIZE(4,ProjMat,err)
+         
+! RECUPERATION DE DONNEES         
+         elNbVert  = getElNbVert(MP%SD%ED,err)
+         elNbEdge  = getElNbEdge(MP%SD%ED,err)
+         nbElement = getMeshNbElement(MP%SD%MD, err)
+
+! BOUCLE SUR LES /L/MENTS
+         do e = 1, nbElement
+! ON VA CHERCHER LA NUMEROTATION LOCALE
+            call getMeshElNumbr(MP%SD%MD,e,MP%SD%elNumbr, err)
+            call getMeshElVertex(MP%SD%MD,e,MP%SD%elVert,err)
+            call getMeshElVertInd(MP%SD%MD,e,MP%SD%elVertInd,err)  
+
+! LA MATRICE DE TRANSFORMATION DES DERIVEES
+            call BkMat(MP%SD%elVert, MP%SD%Bk, jac, err)
+            
+! RECUPERATION DU MATERIAUX
+            ElTag = getMeshElTag(MP%SD%MD, e, err)
 ! 
-! ! BOUCLE SUR LES /L/MENTS
-!          do e = 1, nbElement
-! ! ON VA CHERCHER LA NUMEROTATION LOCALE
-!             call getMeshElNumbr(MP%SD%MD,e,MP%SD%elNumbr, err)
-!             call getMeshElVertex(MP%SD%MD,e,MP%SD%elVert,err)
-!             call getMeshElVertInd(MP%SD%MD,e,MP%SD%elVertInd,err)  
-! 
-! ! LA MATRICE DE TRANSFORMATION DES DERIVEES
-!             call BkMat(MP%SD%elVert, MP%SD%Bk, jac, err)
-!             
-! ! RECUPERATION DU MATERIAUX
-!             ElTag = getMeshElTag(MP%SD%MD, e, err)
-! ! 
-! 
-! !----------------------------------------------------------------------!
-! !                       LE CHAMP DE VITESSE
-!             if(getVarDOF(%ED, 'U1', err) > 0)then
-! ! LES COEFFICIENTS 
-!                i = 1
-!                j = FD%nbPhiU
-!                call getElVarCoef(SD%ED,'U1',SD%elNumbr,SOL,FD%U(i:j),err)
-!                
-!                i =   FD%nbPhiU + 1
-!                j = 2*FD%nbPhiU
-!                call getElVarCoef(SD%ED,'U2',SD%elNumbr,SOL,FD%U(i:j),err)
-!                
-!                i = 2*FD%nbPhiU + 1
-!                j = 3*FD%nbPhiU
-!                call getElVarCoef(SD%ED,'U3',SD%elNumbr,SOL,FD%U(i:j),err)
-! 
-! ! TRANSFORMATION DES DERIVEES 
-!                call evalBkNIGrad(%UNI, %Bk, err)
-!                call getBkNIGrad(%UNI, %BkGradPhiU, err)
-! 
-! ! INTERPOLATION DE GRADU EN TOUT POINT DE Quad
-!                call VectInterpNIGrad
-!      &         (
-!      &         %UNI, %U, %GradUk, err
-!      &         )
-! 
-! ! INTERPOLATION DE GAMMAU EN TOUT POINT DE Quad
-!                call VectInterpNIGamma
-!      &         (
-!      &         %UNI, %U, %GammaUk,err
-!      &         )
-! 
-! ! INTERPOLATION DE OMEGA EN TOUT POINT DE Quad
-!                call VectInterpNIOmega
-!      &         (
-!      &         %UNI, %U, %OmegaUk, err
-!      &         )
-!             endif
-!             
-! !----------------------------------------------------------------------!
-! !                       LE CHAMP MAGNETIQUE (VECTORIEL)
-!             if(getVarDOF(%ED, 'H', err) > 0)then      
-! ! L'ORIENTATION DES ARRETES
-!                %elEdgeSign(1:%elNbEdge) = 
-!      &         EdgeVectSign(%ED,%elVertInd)
-!      
-! ! LES COEFFICIENTS 
-!                call getElVarCoef(%ED,'H',%elNumbr,SOL,%H,err)
-! 
-! ! TRANSFORMATION DES INTERPOLANTS
-!                call evalBkVI(%HVI, %Bk, %elEdgeSign, err)
-!                call evalBkVICurl(%HVI, %Bk, %elEdgeSign, err)
-! 
-! !                call getBkVI(%HVI, %BkPsiH, err)
-! !                call getBkVICurl(%HVI, %BkCurlPsiH, err)
-! 
-!                %nbPsiH = getNbVI(%HVI)
-! 
-! ! INTERPOLATION DE h EN TOUT POINT DE Quad
-!                call InterpBkVI(%HVI, %H, %Hk, err)
-! 
-! ! INTERPOLATION DE CURLH EN TOUT POINT DE Quad
-!                call InterpBkVICurl(%HVI,%H,%CurlHk,err)
-!             endif
-! !----------------------------------------------------------------------!
-! !                       LA PSEUDO-CONCENTRATION
-! 
-!             if(MP%SD%nbFluid > 1)then
-! ! LES COEFFICIENTS
-!                do i = 1, MP%SD%nbFluid - 1
-!                   var = 'F1'
-!                   if(i == 2) var = 'F2'
-!                   
-!                   call getElVarCoef
-!      &            (
-!      &            MP%SD%ED,var,MP%SD%elNumbr,MP%TR%SOLSTAR,
-!      &            MP%TR%Fhat(:,i),err
-!      &            )
-! 
-! ! INTERPOLATION DE LA PSEUDO CONCENTRATION
-!                   call InterpNI
-!      &            (
-!      &            MP%TR%FNI,MP%TR%FHat(:,i),MP%TR%FHatk(:,i),err
-!      &            )
-!                enddo
-!             endif     
-! 
-!          
-! ! PROJECTION ET ECRITURE DES VARIABLES OPTIONNELLES
-! ! LA VISCOSITE
-!             idum = MP%SD%nbFluid - 1
-!             if(MP%SD%OptVar(1))then 
-! ! MULTIFLUIDE 
-!                do i = 1, MP%SD%nbFluid
-!                   call Viscosity
-!      &           (
-!      &           MP%SD%PD, MP%SD%nbQuad3D, i, ElTag, MP%FD%GammaUk, 
-!      &           MP%FD%muk(:,i), err
-!      &           )
-!                enddo 
-!                
-!                if(idum > 0)then
-!                   call PseudoConcMerge
-!      &           (
-!      &           MP%SD%nbQuad3D, MP%TR%FHatk, idum, MP%FD%muk
-!      &           )
-!                endif
-!             
-! ! INTEGRATION
-!                RHS = 0.0d0
-!                do k = 1,MP%SD%nbQuad3D
-!                   RHS(1:4) = RHS(1:4) 
-!      &                     + MP%FD%muk(k,1)*Psi(1:4,k)
-!      &                     * MP%SD%Weight3D(k)
-!                enddo
-!             
-! ! PROJECTION            
-!                call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
-!                
-! ! ECRITURE            
-!                do i = 1,4
-!                   ProjVar(i) = Coeff(1)*PsiVert(1,i)
-!      &                       + Coeff(2)*PsiVert(2,i)
-!      &                       + Coeff(3)*PsiVert(3,i)
-!      &                       + Coeff(4)*PsiVert(4,i)
-!                
-!                   write(IOS_SOL, '(E24.17)') ProjVar(i)
-!                enddo
-!             endif 
-! !             
-! ! LA DENSITE            
-!             if(MP%SD%OptVar(3))then 
-! ! MULTIFLUIDE 
-!                do i = 1, MP%SD%nbFluid
-!                   call Density
-!      &           (
-!      &           MP%SD%PD, MP%SD%nbQuad3D, i, ElTag, MP%FD%rhok(:,i), 
-!      &           err
-!      &           )
-!                enddo 
-!                
-!                if(idum > 0)then
-!                   call PseudoConcMerge
-!      &            (
-!      &            MP%SD%nbQuad3D, MP%TR%FHatk, idum, MP%FD%rhok
-!      &            )
-!                endif
-!             
-! ! INTEGRATION
-!                RHS = 0.0d0
-!                do k = 1,MP%SD%nbQuad3D
-!                   RHS(1:4) = RHS(1:4) 
-!      &                     + MP%FD%rhok(k,1)*Psi(1:4,k)
-!      &                     * MP%SD%Weight3D(k)
-!                enddo
-!             
-! ! PROJECTION            
-!                call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
-!                
-! ! ECRITURE            
-!                do i = 1,4
-!                   ProjVar(i) = Coeff(1)*PsiVert(1,i)
-!      &                       + Coeff(2)*PsiVert(2,i)
-!      &                       + Coeff(3)*PsiVert(3,i)
-!      &                       + Coeff(4)*PsiVert(4,i)
-!                
-!                   write(IOS_SOL, '(E24.17)') ProjVar(i)
-!                enddo
-!             endif             
-!             
-! ! LA VISCOSITE TURBULENTE 
-!             if(%OptVar(3))then 
-!                call EddyViscosity
-!      &         (
-!      &         SD%TD, SD%nbQuad3D, SD%GammaUk, SD%OmegaUk, SD%nuTurbk, err
-!      &         )
-!             
-! ! INTEGRATION
-!                RHS = 0.0d0
-!                do k = 1,%nbQuad3D
-!                   RHS(1:4) = RHS(1:4) 
-!      &                     + %nuTurbk(k)*Psi(1:4,k)*%Weight3D(k)
-!                enddo
-!             
-! ! PROJECTION            
-!                call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
-!             
-! ! ECRITURE            
-!                do i = 1,4
-!                   ProjVar(i) = Coeff(1)*PsiVert(1,i)
-!      &                       + Coeff(2)*PsiVert(2,i)
-!      &                       + Coeff(3)*PsiVert(3,i)
-!      &                       + Coeff(4)*PsiVert(4,i)
-!                
-!                   write(IOS_SOL, '(E24.17)') ProjVar(i)
-!                enddo
-!             endif                   
-! 
-! ! CONDUCTIVITE THERMIQUE
-!             if(%OptVar(4))then 
-! ! MULTIFLUIDE 
-!                do i = 1, SD%nbFluid
-!                   call ThermalConductivity
-!       &           (
-!       &           SD%PD, SD%nbQuad3D, i, ElTag, FD%dvk(:,i), err
-!       &           )
-!                enddo 
-!                
-!                if(idum > 0)then
-!                   call PseudoConcMerge(SD%nbQuad3D, TR%FHatk, idum, FD%cvk)
-!                endif
-!             
-! ! INTEGRATION
-!                RHS = 0.0d0
-!                do k = 1,%nbQuad3D
-!                   RHS(1:4) = RHS(1:4) 
-!      &                     + %cvk(k,1)*Psi(1:4,k)*%Weight3D(k)
-!                enddo
-!             
-! ! PROJECTION            
-!                call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
-!                
-! ! ECRITURE            
-!                do i = 1,4
-!                   ProjVar(i) = Coeff(1)*PsiVert(1,i)
-!      &                       + Coeff(2)*PsiVert(2,i)
-!      &                       + Coeff(3)*PsiVert(3,i)
-!      &                       + Coeff(4)*PsiVert(4,i)
-!                
-!                   write(IOS_SOL, '(E24.17)') ProjVar(i)
-!                enddo
-!             endif            
-!             
-! ! CHALEUR SPECIFIQUE
-!             if(%OptVar(5))then 
-! ! MULTIFLUIDE 
-!                do i = 1, SD%nbFluid
-!                   call SpecificHeat
-!       &           (
-!       &           SD%PD, SD%nbQuad3D, i, ElTag, FD%ckk(:,i), err
-!       &           )
-!                enddo 
-!                
-!                if(idum > 0)then
-!                   call PseudoConcMerge(SD%nbQuad3D, TR%FHatk, idum, FD%ckk)
-!                endif
-!             
-! ! INTEGRATION
-!                RHS = 0.0d0
-!                do k = 1,%nbQuad3D
-!                   RHS(1:4) = RHS(1:4) 
-!      &                     + %ckk(k,1)*Psi(1:4,k)*%Weight3D(k)
-!                enddo
-!             
-! ! PROJECTION            
-!                call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
-!                
-! ! ECRITURE            
-!                do i = 1,4
-!                   ProjVar(i) = Coeff(1)*PsiVert(1,i)
-!      &                       + Coeff(2)*PsiVert(2,i)
-!      &                       + Coeff(3)*PsiVert(3,i)
-!      &                       + Coeff(4)*PsiVert(4,i)
-!                
-!                   write(IOS_SOL, '(E24.17)') ProjVar(i)
-!                enddo
-!             endif 
-!             
-! ! LA DIFFUSIVITE THERMIQUE TURBULENTE 
-!             if(%OptVar(6))then 
-!                call EddyViscosity
-!      &         (
-!      &         SD%TD, SD%nbQuad3D, SD%GammaUk, SD%OmegaUk, SD%nuTurbk, err
-!      &         )
-! 
-! ! DIFFUSIVITE THERMIQUE TURBULENTE
-!                call EddyThermalDiffusivity
-!      &         (  
-!      &         SD%TD, SD%nbQuad3D, FD%nuTurbk, HT%aTurbk, err
-!      &         )
-!             
-! ! INTEGRATION
-!                RHS = 0.0d0
-!                do k = 1,%nbQuad3D
-!                   RHS(1:4) = RHS(1:4) 
-!      &                     + %aTurbk(k)*Psi(1:4,k)*%Weight3D(k)
-!                enddo
-!             
-! ! PROJECTION            
-!                call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
-!             
-! ! ECRITURE            
-!                do i = 1,4
-!                   ProjVar(i) = Coeff(1)*PsiVert(1,i)
-!      &                       + Coeff(2)*PsiVert(2,i)
-!      &                       + Coeff(3)*PsiVert(3,i)
-!      &                       + Coeff(4)*PsiVert(4,i)
-!                
-!                   write(IOS_SOL, '(E24.17)') ProjVar(i)
-!                enddo
-!             endif 
-!             
-! ! LA COURBURE
-!             if(%OptVar(7))then 
-! ! INTERPOLATION DE LA COURBURE (J'UTILISE LA PREMIERE COMPOSANTE DU
-! ! VECTEUR POUR FAIRE CA. CA EVITE D'ALLOUER....) 
-!                do i = 1, elNbVert
-!                   k = %elVertInd(i)
-!                   %CapForceLocCoef(1,i,j) = 0.0d0 
-!                   
-!                   do j = 1, SD%nbFluid - 1
-!                      %CapForceLocCoef(1,i,1) = 
-!      &               %CapForceLocCoef(1,i,1) + %kappa(k,j)
-!                   enddo 
-!                enddo 
-! 
-! ! CALCUL DE LA COURBURE
-!                call InterpNI
-!      &         (
-!      &         %P1NI,%CapForceCoef(1,:,1),%CapForcek(1,:,1),err
-!      &         )        
-! 
-! ! INTEGRATION
-!                RHS = 0.0d0
-!                do k = 1,%nbQuad3D
-!                   RHS(1:4) = RHS(1:4) 
-!      &          + %CapForcek(1,k,1)*Psi(1:4,k)*%Weight3D(k)
-!                enddo
-!             
-! ! PROJECTION            
-!                call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
-!             
-! ! ECRITURE            
-!                do i = 1,4
-!                   ProjVar(i) = Coeff(1)*PsiVert(1,i)
-!      &                       + Coeff(2)*PsiVert(2,i)
-!      &                       + Coeff(3)*PsiVert(3,i)
-!      &                       + Coeff(4)*PsiVert(4,i)
-!                
-!                   write(IOS_SOL, '(E24.17)') ProjVar(i)
-!                enddo
-!             endif     
-! 
-!             
-! ! LA FORCE CAPILLAIRE
-!             if(%OptVar(8))then 
-! ! INTERPOLATION DE LA FORCE CAPILLAIRE
-!                do i = 1, elNbVert
-!                   k = %elVertInd(i)
-!                   do j = 1, SD%nbFluid - 1
-!                      %CapForceLocCoef(:,i,1) = 
-!      &               %CapForceLocCoef(:,i,1) + %CapForceGeoCoef(:,k,j)
-!                      enddo
-!                enddo 
-! 
-! ! CALCUL DE LA FORCE CAPILLAIRE
-!                call InterpNI2
-!      &         (
-!      &         %P1NI,%CapForceLocCoef(:,:,1),%CapForcek(:,:,1),err
-!      &         )
-!                          
-! ! INTEGRATION
-!                do i = 1,3 
-!                   RHS = 0.0d0
-!                   do k = 1,%nbQuad3D
-!                      RHS(1:4) = RHS(1:4) 
-!      &             + %CapForcek(i,k,1)*Psi(1:4,k)*%Weight3D(k)
-!                   enddo
-!             
-! ! PROJECTION            
-!                   call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
-!             
-! ! ECRITURE            
-!                   do j = 1,4
-!                      ProjVar(j) = Coeff(1)*PsiVert(1,j)
-!      &                          + Coeff(2)*PsiVert(2,j)
-!      &                          + Coeff(3)*PsiVert(3,j)
-!      &                          + Coeff(4)*PsiVert(4,j)
-!                
-!                      write(IOS_SOL, '(E24.17)') ProjVar(j)
-!                   enddo
-!                enddo
-!             endif  
-!             
-! ! LA VORTICITE
-!             if(%OptVar(9))then 
-! ! COMPOSANTE 1            
-! ! INTEGRATION
-!                RHS = 0.0d0
-!                do k = 1,%nbQuad3D
-!                   RHS(1:4) = RHS(1:4) 
-!      &          + (%gradUk(3,2,k)-%gradUk(2,3,k))
-!      &          *  Psi(1:4,k)*%Weight3D(k)
-!                enddo
-!             
-! ! PROJECTION            
-!                call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
-!             
-! ! ECRITURE            
-!                do i = 1,4
-!                   ProjVar(i) = Coeff(1)*PsiVert(1,i)
-!      &                       + Coeff(2)*PsiVert(2,i)
-!      &                       + Coeff(3)*PsiVert(3,i)
-!      &                       + Coeff(4)*PsiVert(4,i)
-!                
-!                   write(IOS_SOL, '(E24.17)') ProjVar(i)
-!                enddo
-!                
-! ! COMPOSANTE 2            
-! ! INTEGRATION
-!                RHS = 0.0d0
-!                do k = 1,%nbQuad3D
-!                   RHS(1:4) = RHS(1:4) 
-!      &          + (%gradUk(1,3,k)-%gradUk(3,1,k))
-!      &          *  Psi(1:4,k)*%Weight3D(k)
-!                enddo
-!             
-! ! PROJECTION            
-!                call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
-!             
-! ! ECRITURE            
-!                do i = 1,4
-!                   ProjVar(i) = Coeff(1)*PsiVert(1,i)
-!      &                       + Coeff(2)*PsiVert(2,i)
-!      &                       + Coeff(3)*PsiVert(3,i)
-!      &                       + Coeff(4)*PsiVert(4,i)
-!                
-!                   write(IOS_SOL, '(E24.17)') ProjVar(i)
-!                enddo
-!                
-! ! COMPOSANTE 3            
-! ! INTEGRATION
-!                RHS = 0.0d0
-!                do k = 1,%nbQuad3D
-!                   RHS(1:4) = RHS(1:4) 
-!      &          + (%gradUk(2,1,k)-%gradUk(1,2,k))
-!      &          *  Psi(1:4,k)*%Weight3D(k)
-!                enddo
-!             
-! ! PROJECTION            
-!                call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
-!             
-! ! ECRITURE            
-!                do i = 1,4
-!                   ProjVar(i) = Coeff(1)*PsiVert(1,i)
-!      &                       + Coeff(2)*PsiVert(2,i)
-!      &                       + Coeff(3)*PsiVert(3,i)
-!      &                       + Coeff(4)*PsiVert(4,i)
-!                
-!                   write(IOS_SOL, '(E24.17)') ProjVar(i)
-!                enddo                          
-!             endif                    
-!             
-! !  LE TEUR DU TAUX DES DEFORMATIONS
-!             if(%OptVar(10))then 
-! ! COMPOSANTE 12            
-! ! INTEGRATION
-!                RHS = 0.0d0
-!                do k = 1,%nbQuad3D
-!                   RHS(1:4) = RHS(1:4) 
-!      &          + 0.5d0*(%gradUk(1,2,k)+%gradUk(2,1,k))
-!      &          *  Psi(1:4,k)*%Weight3D(k)
-!                enddo
-!             
-! ! PROJECTION            
-!                call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
-!             
-! ! ECRITURE            
-!                do i = 1,4
-!                   ProjVar(i) = Coeff(1)*PsiVert(1,i)
-!      &                       + Coeff(2)*PsiVert(2,i)
-!      &                       + Coeff(3)*PsiVert(3,i)
-!      &                       + Coeff(4)*PsiVert(4,i)
-!                
-!                   write(IOS_SOL, '(E24.17)') ProjVar(i)
-!                enddo
-!                
-! ! COMPOSANTE 13            
-! ! INTEGRATION
-!                RHS = 0.0d0
-!                do k = 1,%nbQuad3D
-!                   RHS(1:4) = RHS(1:4) 
-!      &          + 0.5d0*(%gradUk(1,3,k)+%gradUk(3,1,k))
-!      &          *  Psi(1:4,k)*%Weight3D(k)
-!                enddo
-!             
-! ! PROJECTION            
-!                call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
-!             
-! ! ECRITURE            
-!                do i = 1,4
-!                   ProjVar(i) = Coeff(1)*PsiVert(1,i)
-!      &                       + Coeff(2)*PsiVert(2,i)
-!      &                       + Coeff(3)*PsiVert(3,i)
-!      &                       + Coeff(4)*PsiVert(4,i)
-!                
-!                   write(IOS_SOL, '(E24.17)') ProjVar(i)
-!                enddo
-!                
-! ! COMPOSANTE 23            
-! ! INTEGRATION
-!                RHS = 0.0d0
-!                do k = 1,%nbQuad3D
-!                   RHS(1:4) = RHS(1:4) 
-!      &          + 0.5d0*(%gradUk(2,3,k)+%gradUk(3,2,k))
-!      &          *  Psi(1:4,k)*%Weight3D(k)
-!                enddo
-!             
-! ! PROJECTION            
-!                call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
-!             
-! ! ECRITURE            
-!                do i = 1,4
-!                   ProjVar(i) = Coeff(1)*PsiVert(1,i)
-!      &                       + Coeff(2)*PsiVert(2,i)
-!      &                       + Coeff(3)*PsiVert(3,i)
-!      &                       + Coeff(4)*PsiVert(4,i)
-!                
-!                   write(IOS_SOL, '(E24.17)') ProjVar(i)
-!                enddo                          
-!             endif  
-!             
-! !  LA DIVERGENCE
-!             if(%OptVar(11))then            
-! ! INTEGRATION
-!                RHS = 0.0d0
-!                do k = 1,%nbQuad3D
-!                   RHS(1:4) = RHS(1:4) 
-!      &          +(%gradUk(1,1,k)+%gradUk(2,2,k)+%gradUk(3,3,k))
-!      &          * Psi(1:4,k)*%Weight3D(k)
-!                enddo
-!             
-! ! PROJECTION            
-!                call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
-!             
-! ! ECRITURE            
-!                do i = 1,4
-!                   ProjVar(i) = Coeff(1)*PsiVert(1,i)
-!      &                       + Coeff(2)*PsiVert(2,i)
-!      &                       + Coeff(3)*PsiVert(3,i)
-!      &                       + Coeff(4)*PsiVert(4,i)
-!                
-!                   write(IOS_SOL, '(E24.17)') ProjVar(i)
-!                enddo
-!             endif
-!             
-! ! LA DENSITE DE COURANT
-!             if(%OptVar(12))then 
-! ! COMPOSANTE 1            
-! ! INTEGRATION
-!                RHS = 0.0d0
-!                do k = 1,%nbQuad3D
-!                   RHS(1:4) = RHS(1:4) 
-!      &          + %CurlHk(1,k)*Psi(1:4,k)*%Weight3D(k)
-!                enddo
-!             
-! ! PROJECTION            
-!                call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
-!             
-! ! ECRITURE            
-!                do i = 1,4
-!                   ProjVar(i) = Coeff(1)*PsiVert(1,i)
-!      &                       + Coeff(2)*PsiVert(2,i)
-!      &                       + Coeff(3)*PsiVert(3,i)
-!      &                       + Coeff(4)*PsiVert(4,i)
-!                
-!                   write(IOS_SOL, '(E24.17)') ProjVar(i)
-!                enddo
-!                
-! ! COMPOSANTE 2            
-! ! INTEGRATION
-!                RHS = 0.0d0
-!                do k = 1,%nbQuad3D
-!                   RHS(1:4) = RHS(1:4) 
-!      &          + %CurlHk(2,k)*Psi(1:4,k)*%Weight3D(k)
-!                enddo
-!             
-! ! PROJECTION            
-!                call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
-!             
-! ! ECRITURE            
-!                do i = 1,4
-!                   ProjVar(i) = Coeff(1)*PsiVert(1,i)
-!      &                       + Coeff(2)*PsiVert(2,i)
-!      &                       + Coeff(3)*PsiVert(3,i)
-!      &                       + Coeff(4)*PsiVert(4,i)
-!                
-!                   write(IOS_SOL, '(E24.17)') ProjVar(i)
-!                enddo
-!                
-! ! COMPOSANTE 3            
-! ! INTEGRATION
-!                RHS = 0.0d0
-!                do k = 1,%nbQuad3D
-!                   RHS(1:4) = RHS(1:4) 
-!      &          + %CurlHk(3,k)*Psi(1:4,k)*%Weight3D(k)
-!                enddo
-!             
-! ! PROJECTION            
-!                call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
-!             
-! ! ECRITURE            
-!                do i = 1,4
-!                   ProjVar(i) = Coeff(1)*PsiVert(1,i)
-!      &                       + Coeff(2)*PsiVert(2,i)
-!      &                       + Coeff(3)*PsiVert(3,i)
-!      &                       + Coeff(4)*PsiVert(4,i)
-!                
-!                   write(IOS_SOL, '(E24.17)') ProjVar(i)
-!                enddo                          
-!             endif                           
-!          enddo  
-!       endif    
+
+!----------------------------------------------------------------------!
+!                       LE CHAMP DE VITESSE
+            if(getVarDOF(MP%SD%ED, 'U1', err) > 0)then
+! LES COEFFICIENTS 
+               i = 1
+               j = MP%FD%nbPhiU
+               call getElVarCoef
+     &              (
+     &              MP%SD%ED,'U1',MP%SD%elNumbr,SOL,MP%FD%U(i:j),err
+     &              )
+               
+               i =   MP%FD%nbPhiU + 1
+               j = 2*MP%FD%nbPhiU
+               call getElVarCoef
+     &              (
+     &              MP%SD%ED,'U2',MP%SD%elNumbr,SOL,MP%FD%U(i:j),err
+     &              )
+               
+               i = 2*MP%FD%nbPhiU + 1
+               j = 3*MP%FD%nbPhiU
+               call getElVarCoef
+     &              (
+     &              MP%SD%ED,'U3',MP%SD%elNumbr,SOL,MP%FD%U(i:j),err
+     &              )
+
+! TRANSFORMATION DES DERIVEES 
+               call evalBkNIGrad(MP%FD%UNI, MP%SD%Bk, err)
+               call getBkNIGrad(MP%FD%UNI, MP%FD%BkGradPhiU, err)
+
+! INTERPOLATION DE GRADU EN TOUT POINT DE Quad
+               call VectInterpNIGrad
+     &         (
+     &         MP%FD%UNI, MP%FD%U, MP%FD%GradUk, err
+     &         )
+
+! INTERPOLATION DE GAMMAU EN TOUT POINT DE Quad
+               call VectInterpNIGamma
+     &         (
+     &         MP%FD%UNI, MP%FD%U, MP%FD%GammaUk,err
+     &         )
+
+! INTERPOLATION DE OMEGA EN TOUT POINT DE Quad
+               call VectInterpNIOmega
+     &         (
+     &         MP%FD%UNI, MP%FD%U, MP%FD%OmegaUk, err
+     &         )
+            endif
+            
+!----------------------------------------------------------------------!
+!                       LE CHAMP MAGNETIQUE (VECTORIEL)
+            if(getVarDOF(MP%SD%ED, 'H', err) > 0)then      
+! L'ORIENTATION DES ARRETES
+               MP%SD%elEdgeSign(1:elNbEdge) = 
+     &         EdgeVectSign(MP%SD%ED,MP%SD%elVertInd)
+     
+! LES COEFFICIENTS 
+               call getElVarCoef
+     &              (
+     &              MP%SD%ED,'H',MP%SD%elNumbr,SOL,MP%EM%H,err)
+
+! TRANSFORMATION DES INTERPOLANTS
+               call evalBkVI(MP%EM%HVI, MP%SD%Bk, MP%SD%elEdgeSign, err)
+               call evalBkVICurl
+     &              (
+     &              MP%EM%HVI, MP%SD%Bk, MP%SD%elEdgeSign, err
+     &              )
+
+               MP%EM%nbPsiH = getNbVI(MP%EM%HVI)
+
+! INTERPOLATION DE H EN TOUT POINT DE Quad
+               call InterpBkVI(MP%EM%HVI, MP%EM%H, MP%EM%Hk, err)
+               
+! INTERPOLATION DE GRADH EN TOUT POINT DE Quad
+               call InterpBkVIGrad(MP%EM%HVI,MP%EM%H,MP%EM%GradHk,err)
+
+! INTERPOLATION DE CURLH EN TOUT POINT DE Quad
+               call InterpBkVICurl(MP%EM%HVI,MP%EM%H,MP%EM%CurlHk,err)
+            endif
+!----------------------------------------------------------------------!
+!                       LA PSEUDO-CONCENTRATION
+
+            if(MP%SD%nbFluid > 1)then
+! LES COEFFICIENTS
+               do i = 1, MP%SD%nbFluid - 1
+                  var = 'F1'
+                  if(i == 2) var = 'F2'
+                  
+                  call getElVarCoef
+     &            (
+     &            MP%SD%ED,var,MP%SD%elNumbr,MP%TR%SOLSTAR,
+     &            MP%TR%Fhat(:,i),err
+     &            )
+
+! INTERPOLATION DE LA PSEUDO CONCENTRATION
+                  call InterpNI
+     &            (
+     &            MP%TR%FNI,MP%TR%FHat(:,i),MP%TR%FHatk(:,i),err
+     &            )
+               enddo
+            endif     
+
+         
+! PROJECTION ET ECRITURE DES VARIABLES OPTIONNELLES
+! LA VISCOSITE
+            idum = MP%SD%nbFluid - 1
+            if(MP%SD%OptVar(1))then 
+! MULTIFLUIDE 
+               do i = 1, MP%SD%nbFluid
+                  call Viscosity
+     &           (
+     &           MP%SD%PD, MP%SD%nbQuad3D, i, ElTag, MP%FD%GammaUk, 
+     &           MP%FD%muk(:,i), err
+     &           )
+               enddo 
+               
+               if(idum > 0)then
+                  call PseudoConcMerge
+     &           (
+     &           MP%SD%nbQuad3D, MP%TR%FHatk, idum, MP%FD%muk
+     &           )
+               endif
+            
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &                     + MP%FD%muk(k,1)*Psi(1:4,k)
+     &                     * MP%SD%Weight3D(k)
+               enddo
+            
+! PROJECTION            
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+               
+! ECRITURE            
+               do i = 1,4
+                  ProjVar(i) = Coeff(1)*PsiVert(1,i)
+     &                       + Coeff(2)*PsiVert(2,i)
+     &                       + Coeff(3)*PsiVert(3,i)
+     &                       + Coeff(4)*PsiVert(4,i)
+               
+                  write(IOS_SOL, '(E23.16)') ProjVar(i)
+               enddo
+            endif 
+            
+! LA VISCOSITE TURBULENTE 
+            if(MP%SD%OptVar(2))then 
+               call EddyViscosity
+     &         (
+     &         MP%SD%TD, MP%SD%nbQuad3D, MP%FD%GammaUk, MP%FD%OmegaUk, 
+     &         MP%FD%nuTurbk, err
+     &         )
+            
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &                     + MP%FD%nuTurbk(k)*Psi(1:4,k)
+     &                      *MP%SD%Weight3D(k)
+               enddo
+            
+! PROJECTION            
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+            
+! ECRITURE            
+               do i = 1,4
+                  ProjVar(i) = Coeff(1)*PsiVert(1,i)
+     &                       + Coeff(2)*PsiVert(2,i)
+     &                       + Coeff(3)*PsiVert(3,i)
+     &                       + Coeff(4)*PsiVert(4,i)
+               
+                  write(IOS_SOL, '(E23.16)') ProjVar(i)
+               enddo
+            endif 
+             
+! LA DENSITE            
+            if(MP%SD%OptVar(3))then 
+! MULTIFLUIDE 
+               do i = 1, MP%SD%nbFluid
+                  call Density
+     &           (
+     &           MP%SD%PD, MP%SD%nbQuad3D, i, ElTag, MP%FD%rhok(:,i), 
+     &           err
+     &           )
+               enddo 
+               
+               if(idum > 0)then
+                  call PseudoConcMerge
+     &            (
+     &            MP%SD%nbQuad3D, MP%TR%FHatk, idum, MP%FD%rhok
+     &            )
+               endif
+            
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &                     + MP%FD%rhok(k,1)*Psi(1:4,k)
+     &                     * MP%SD%Weight3D(k)
+               enddo
+            
+! PROJECTION            
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+               
+! ECRITURE            
+               do i = 1,4
+                  ProjVar(i) = Coeff(1)*PsiVert(1,i)
+     &                       + Coeff(2)*PsiVert(2,i)
+     &                       + Coeff(3)*PsiVert(3,i)
+     &                       + Coeff(4)*PsiVert(4,i)
+               
+                  write(IOS_SOL, '(E23.16)') ProjVar(i)
+               enddo
+            endif             
+                   
+!  LE TEUR DU TAUX DES DEFORMATIONS COMPOSANTE 12
+            if(MP%SD%OptVar(4))then 
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &          + 0.5d0*(MP%FD%gradUk(1,2,k)+MP%FD%gradUk(2,1,k))
+     &          *  Psi(1:4,k)*MP%SD%Weight3D(k)
+               enddo
+            
+! PROJECTION            
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+            
+! ECRITURE            
+               do i = 1,4
+                  ProjVar(i) = Coeff(1)*PsiVert(1,i)
+     &                       + Coeff(2)*PsiVert(2,i)
+     &                       + Coeff(3)*PsiVert(3,i)
+     &                       + Coeff(4)*PsiVert(4,i)
+               
+                  write(IOS_SOL, '(E23.16)') ProjVar(i)
+               enddo
+            endif
+
+!  LE TEUR DU TAUX DES DEFORMATIONS COMPOSANTE 13
+            if(MP%SD%OptVar(5))then 
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &          + 0.5d0*(MP%FD%gradUk(1,3,k)+MP%FD%gradUk(3,1,k))
+     &          *  Psi(1:4,k)*MP%SD%Weight3D(k)
+               enddo
+            
+! PROJECTION            
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+            
+! ECRITURE            
+               do i = 1,4
+                  ProjVar(i) = Coeff(1)*PsiVert(1,i)
+     &                       + Coeff(2)*PsiVert(2,i)
+     &                       + Coeff(3)*PsiVert(3,i)
+     &                       + Coeff(4)*PsiVert(4,i)
+               
+                  write(IOS_SOL, '(E23.16)') ProjVar(i)
+               enddo
+            endif
+               
+! LE TEUR DU TAUX DES DEFORMATIONS COMPOSANTE 23  
+            if(MP%SD%OptVar(6))then
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &          + 0.5d0*(MP%FD%gradUk(2,3,k)+MP%FD%gradUk(3,2,k))
+     &          *  Psi(1:4,k)*MP%SD%Weight3D(k)
+               enddo
+            
+! PROJECTION            
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+            
+! ECRITURE            
+               do i = 1,4
+                  ProjVar(i) = Coeff(1)*PsiVert(1,i)
+     &                       + Coeff(2)*PsiVert(2,i)
+     &                       + Coeff(3)*PsiVert(3,i)
+     &                       + Coeff(4)*PsiVert(4,i)
+               
+                  write(IOS_SOL, '(E23.16)') ProjVar(i)
+               enddo                          
+            endif  
+            
+! LA VORTICITE COMPOSANTE 1 
+            if(MP%SD%OptVar(7))then 
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &          + (MP%FD%gradUk(3,2,k)-MP%FD%gradUk(2,3,k))
+     &          *  Psi(1:4,k)*MP%SD%Weight3D(k)
+               enddo
+            
+! PROJECTION            
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+            
+! ECRITURE            
+               do i = 1,4
+                  ProjVar(i) = Coeff(1)*PsiVert(1,i)
+     &                       + Coeff(2)*PsiVert(2,i)
+     &                       + Coeff(3)*PsiVert(3,i)
+     &                       + Coeff(4)*PsiVert(4,i)
+               
+                  write(IOS_SOL, '(E23.16)') ProjVar(i)
+               enddo
+            endif
+               
+! LA VORTICITE COMPOSANTE 2   
+            if(MP%SD%OptVar(8))then
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &          + (MP%FD%gradUk(1,3,k)-MP%FD%gradUk(3,1,k))
+     &          *  Psi(1:4,k)*MP%SD%Weight3D(k)
+               enddo
+            
+! PROJECTION            
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+            
+! ECRITURE            
+               do i = 1,4
+                  ProjVar(i) = Coeff(1)*PsiVert(1,i)
+     &                       + Coeff(2)*PsiVert(2,i)
+     &                       + Coeff(3)*PsiVert(3,i)
+     &                       + Coeff(4)*PsiVert(4,i)
+               
+                  write(IOS_SOL, '(E23.16)') ProjVar(i)
+               enddo
+            endif
+               
+! LA VORTICITE COMPOSANTE 3 
+            if(MP%SD%OptVar(9))then
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &          + (MP%FD%gradUk(2,1,k)-MP%FD%gradUk(1,2,k))
+     &          *  Psi(1:4,k)*MP%SD%Weight3D(k)
+               enddo
+            
+! PROJECTION            
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+            
+! ECRITURE            
+               do i = 1,4
+                  ProjVar(i) = Coeff(1)*PsiVert(1,i)
+     &                       + Coeff(2)*PsiVert(2,i)
+     &                       + Coeff(3)*PsiVert(3,i)
+     &                       + Coeff(4)*PsiVert(4,i)
+               
+                  write(IOS_SOL, '(E23.16)') ProjVar(i)
+               enddo                          
+            endif                              
+            
+!  LA DIVERGENCE U
+            if(MP%SD%OptVar(10))then            
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &          +(MP%FD%gradUk(1,1,k)
+     &          + MP%FD%gradUk(2,2,k)
+     &          + MP%FD%gradUk(3,3,k))
+     &          * Psi(1:4,k)*MP%SD%Weight3D(k)
+               enddo
+            
+! PROJECTION            
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+            
+! ECRITURE            
+               do i = 1,4
+                  ProjVar(i) = Coeff(1)*PsiVert(1,i)
+     &                       + Coeff(2)*PsiVert(2,i)
+     &                       + Coeff(3)*PsiVert(3,i)
+     &                       + Coeff(4)*PsiVert(4,i)
+               
+                  write(IOS_SOL, '(E23.16)') ProjVar(i)
+               enddo
+            endif
+
+! CONDUCTIVITE THERMIQUE
+            if(MP%SD%OptVar(11))then 
+! MULTIFLUIDE 
+               do i = 1, MP%SD%nbFluid
+                  call ThermalConductivity
+     &           (
+     &           MP%SD%PD, MP%SD%nbQuad3D, i, ElTag, MP%HT%cvk(:,i), 
+     &           err
+     &           )
+               enddo 
+               
+               if(idum > 0)then
+                  call PseudoConcMerge
+     &                (
+     &                MP%SD%nbQuad3D, MP%TR%FHatk, idum, MP%HT%cvk
+     &                )
+               endif
+            
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &                     + MP%HT%cvk(k,1)*Psi(1:4,k)*MP%SD%Weight3D(k)
+               enddo
+            
+! PROJECTION            
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+               
+! ECRITURE            
+               do i = 1,4
+                  ProjVar(i) = Coeff(1)*PsiVert(1,i)
+     &                       + Coeff(2)*PsiVert(2,i)
+     &                       + Coeff(3)*PsiVert(3,i)
+     &                       + Coeff(4)*PsiVert(4,i)
+               
+                  write(IOS_SOL, '(E23.16)') ProjVar(i)
+               enddo
+            endif            
+            
+! CHALEUR SPECIFIQUE
+            if(MP%SD%OptVar(12))then 
+! MULTIFLUIDE 
+               do i = 1, MP%SD%nbFluid
+                  call SpecificHeat
+     &           (
+     &           MP%SD%PD, MP%SD%nbQuad3D, i, ElTag, MP%HT%ckk(:,i), 
+     &           err
+     &           )
+               enddo 
+               
+               if(idum > 0)then
+                  call PseudoConcMerge
+     &                (
+     &                MP%SD%nbQuad3D, MP%TR%FHatk, idum, MP%HT%ckk)
+               endif
+            
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &                     + MP%HT%ckk(k,1)*Psi(1:4,k)*MP%SD%Weight3D(k)
+               enddo
+            
+! PROJECTION            
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+               
+! ECRITURE            
+               do i = 1,4
+                  ProjVar(i) = Coeff(1)*PsiVert(1,i)
+     &                       + Coeff(2)*PsiVert(2,i)
+     &                       + Coeff(3)*PsiVert(3,i)
+     &                       + Coeff(4)*PsiVert(4,i)
+               
+                  write(IOS_SOL, '(E23.16)') ProjVar(i)
+               enddo
+            endif 
+            
+! LA DIFFUSIVITE THERMIQUE TURBULENTE 
+            if(MP%SD%OptVar(13))then 
+               call EddyViscosity
+     &         (
+     &         MP%SD%TD, MP%SD%nbQuad3D, MP%FD%GammaUk, MP%FD%OmegaUk, 
+     &         MP%FD%nuTurbk, err
+     &         )
+
+! DIFFUSIVITE THERMIQUE TURBULENTE
+               call EddyThermalDiffusivity
+     &         (  
+     &         MP%SD%TD, MP%SD%nbQuad3D, MP%FD%nuTurbk, MP%HT%aTurbk, 
+     &         err
+     &         )
+            
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &                     + MP%HT%aTurbk(k)*Psi(1:4,k)
+     &                      *MP%SD%Weight3D(k)
+               enddo
+            
+! PROJECTION            
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+            
+! ECRITURE            
+               do i = 1,4
+                  ProjVar(i) = Coeff(1)*PsiVert(1,i)
+     &                       + Coeff(2)*PsiVert(2,i)
+     &                       + Coeff(3)*PsiVert(3,i)
+     &                       + Coeff(4)*PsiVert(4,i)
+               
+                  write(IOS_SOL, '(E23.16)') ProjVar(i)
+               enddo
+            endif 
+            
+! LA COURBURE
+            if(MP%SD%OptVar(14))then 
+! INTERPOLATION DE LA COURBURE (J'UTILISE LA PREMIERE COMPOSANTE DU
+! VECTEUR POUR FAIRE CA. CA EVITE D'ALLOUER....) 
+               do i = 1, elNbVert
+                  k = MP%SD%elVertInd(i)
+                  MP%FD%CapForceLocCoef(1,i,1) = 0.0d0 
+                  
+                  do j = 1, MP%SD%nbFluid - 1
+                     MP%FD%CapForceLocCoef(1,i,1) = 
+     &               MP%FD%CapForceLocCoef(1,i,1) + MP%FD%kappa(k,j)
+                  enddo 
+               enddo 
+
+! CALCUL DE LA COURBURE
+               call InterpNI
+     &         (
+     &         MP%SD%P1NI,MP%FD%CapForceLocCoef(1,:,1),
+     &         MP%FD%CapForcek(1,:,1),err
+     &         )        
+
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &          + MP%FD%CapForcek(1,k,1)*Psi(1:4,k)*MP%SD%Weight3D(k)
+               enddo
+            
+! PROJECTION            
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+            
+! ECRITURE            
+               do i = 1,4
+                  ProjVar(i) = Coeff(1)*PsiVert(1,i)
+     &                       + Coeff(2)*PsiVert(2,i)
+     &                       + Coeff(3)*PsiVert(3,i)
+     &                       + Coeff(4)*PsiVert(4,i)
+               
+                  write(IOS_SOL, '(E23.16)') ProjVar(i)
+               enddo
+            endif     
+
+            
+! LA FORCE CAPILLAIRE COMPOSANTE
+            if(MP%SD%OptVar(15) .or. 
+     &         MP%SD%OptVar(16) .or. 
+     &         MP%SD%OptVar(17))then 
+! INTERPOLATION DE LA FORCE CAPILLAIRE
+               MP%FD%CapForceLocCoef(:,:,1) = 0.0d0
+               do i = 1, elNbVert
+                  k = MP%SD%elVertInd(i)
+                  do j = 1, MP%SD%nbFluid - 1
+                     MP%FD%CapForceLocCoef(:,i,1) = 
+     &               MP%FD%CapForceLocCoef(:,i,1) 
+     &             + MP%FD%CapForceGeoCoef(:,k,j)
+                  enddo
+               enddo 
+
+! CALCUL DE LA FORCE CAPILLAIRE
+               call InterpNI2
+     &         (
+     &         MP%SD%P1NI,MP%FD%CapForceLocCoef(:,:,1),
+     &         MP%FD%CapForcek(:,:,1),err
+     &         )
+                  
+! COMPOSANTE 1
+               if(MP%SD%OptVar(15))then
+! INTEGRATION
+                  RHS = 0.0d0
+                  do k = 1,MP%SD%nbQuad3D
+                     RHS(1:4) = RHS(1:4) 
+     &             + MP%FD%CapForcek(1,k,1)*Psi(1:4,k)*MP%SD%Weight3D(k)
+                  enddo
+            
+! PROJECTION            
+                  call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+            
+! ECRITURE            
+                  do j = 1,4
+                     ProjVar(j) = Coeff(1)*PsiVert(1,j)
+     &                          + Coeff(2)*PsiVert(2,j)
+     &                          + Coeff(3)*PsiVert(3,j)
+     &                          + Coeff(4)*PsiVert(4,j)
+               
+                     write(IOS_SOL, '(E23.16)') ProjVar(j)
+                  enddo
+               endif 
+               
+! COMPOSANTE 2
+               if(MP%SD%OptVar(16))then
+! INTEGRATION
+                  RHS = 0.0d0
+                  do k = 1,MP%SD%nbQuad3D
+                     RHS(1:4) = RHS(1:4) 
+     &             + MP%FD%CapForcek(2,k,1)*Psi(1:4,k)*MP%SD%Weight3D(k)
+                  enddo
+            
+! PROJECTION            
+                  call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+            
+! ECRITURE            
+                  do j = 1,4
+                     ProjVar(j) = Coeff(1)*PsiVert(1,j)
+     &                          + Coeff(2)*PsiVert(2,j)
+     &                          + Coeff(3)*PsiVert(3,j)
+     &                          + Coeff(4)*PsiVert(4,j)
+               
+                     write(IOS_SOL, '(E23.16)') ProjVar(j)
+                  enddo
+               endif 
+               
+! COMPOSANTE 3
+               if(MP%SD%OptVar(17))then
+! INTEGRATION
+                  RHS = 0.0d0
+                  do k = 1,MP%SD%nbQuad3D
+                     RHS(1:4) = RHS(1:4) 
+     &             + MP%FD%CapForcek(3,k,1)*Psi(1:4,k)*MP%SD%Weight3D(k)
+                  enddo
+            
+! PROJECTION            
+                  call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+            
+! ECRITURE            
+                  do j = 1,4
+                     ProjVar(j) = Coeff(1)*PsiVert(1,j)
+     &                          + Coeff(2)*PsiVert(2,j)
+     &                          + Coeff(3)*PsiVert(3,j)
+     &                          + Coeff(4)*PsiVert(4,j)
+               
+                     write(IOS_SOL, '(E23.16)') ProjVar(j)
+                  enddo
+               endif                
+            endif  
+            
+
+! LA PERMEABILITE
+            if(MP%SD%OptVar(18))then 
+! MULTIFLUIDE 
+               do i = 1, MP%SD%nbFluid
+                  call Permeability
+     &            (
+     &            MP%SD%PD, MP%SD%nbQuad3D, i, ElTag, MP%EM%muk(:,i), 
+     &            err
+     &            )
+
+               enddo 
+               
+               if(idum > 0)then
+                  call PseudoConcMerge
+     &           (
+     &           MP%SD%nbQuad3D, MP%TR%FHatk, idum, MP%EM%muk
+     &           )
+               endif
+            
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &                     + MP%EM%muk(k,1)*Psi(1:4,k)
+     &                     * MP%SD%Weight3D(k)
+               enddo
+            
+! PROJECTION            
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+               
+! ECRITURE            
+               do i = 1,4
+                  ProjVar(i) = Coeff(1)*PsiVert(1,i)
+     &                       + Coeff(2)*PsiVert(2,i)
+     &                       + Coeff(3)*PsiVert(3,i)
+     &                       + Coeff(4)*PsiVert(4,i)
+               
+                  write(IOS_SOL, '(E23.16)') ProjVar(i)
+               enddo
+            endif 
+
+             
+! LA DENSITE            
+            if(MP%SD%OptVar(19))then 
+! MULTIFLUIDE 
+               do i = 1, MP%SD%nbFluid
+                  call Resistivity
+     &            (
+     &            MP%SD%PD, MP%SD%nbQuad3D, i, ElTag, MP%EM%CurlHk, 
+     &            MP%EM%rhok(:,i), err
+     &            )
+               enddo 
+               
+               if(idum > 0)then
+                  call PseudoConcMerge
+     &            (
+     &            MP%SD%nbQuad3D, MP%TR%FHatk, idum, MP%EM%rhok
+     &            )
+               endif
+            
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &                     + MP%EM%rhok(k,1)*Psi(1:4,k)
+     &                     * MP%SD%Weight3D(k)
+               enddo
+            
+! PROJECTION            
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+               
+! ECRITURE            
+               do i = 1,4
+                  ProjVar(i) = Coeff(1)*PsiVert(1,i)
+     &                       + Coeff(2)*PsiVert(2,i)
+     &                       + Coeff(3)*PsiVert(3,i)
+     &                       + Coeff(4)*PsiVert(4,i)
+               
+                  write(IOS_SOL, '(E23.16)') ProjVar(i)
+               enddo
+            endif             
+                       
+! LA DENSITE DE COURANT COMPOSANTE 1
+            if(MP%SD%OptVar(20))then 
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &          + MP%EM%CurlHk(1,k)*Psi(1:4,k)*MP%SD%Weight3D(k)
+               enddo
+            
+! PROJECTION            
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+            
+! ECRITURE            
+               do i = 1,4
+                  ProjVar(i) = Coeff(1)*PsiVert(1,i)
+     &                       + Coeff(2)*PsiVert(2,i)
+     &                       + Coeff(3)*PsiVert(3,i)
+     &                       + Coeff(4)*PsiVert(4,i)
+               
+                  write(IOS_SOL, '(E23.16)') ProjVar(i)
+               enddo
+            endif 
+               
+! LA DENSITE DE COURANT COMPOSANTE 2  
+            if(MP%SD%OptVar(21))then
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &          + MP%EM%CurlHk(2,k)*Psi(1:4,k)*MP%SD%Weight3D(k)
+               enddo
+            
+! PROJECTION            
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+            
+! ECRITURE            
+               do i = 1,4
+                  ProjVar(i) = Coeff(1)*PsiVert(1,i)
+     &                       + Coeff(2)*PsiVert(2,i)
+     &                       + Coeff(3)*PsiVert(3,i)
+     &                       + Coeff(4)*PsiVert(4,i)
+               
+                  write(IOS_SOL, '(E23.16)') ProjVar(i)
+               enddo
+            endif
+               
+! LA DENSITE DE COURANT COMPOSANTE 3   
+            if(MP%SD%OptVar(22))then
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &          + MP%EM%CurlHk(3,k)*Psi(1:4,k)*MP%SD%Weight3D(k)
+               enddo
+            
+! PROJECTION            
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+            
+! ECRITURE            
+               do i = 1,4
+                  ProjVar(i) = Coeff(1)*PsiVert(1,i)
+     &                       + Coeff(2)*PsiVert(2,i)
+     &                       + Coeff(3)*PsiVert(3,i)
+     &                       + Coeff(4)*PsiVert(4,i)
+               
+                  write(IOS_SOL, '(E23.16)') ProjVar(i)
+               enddo                          
+            endif 
+            
+!  LA DIVERGENCE H
+            if(MP%SD%OptVar(23))then            
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &          +(MP%EM%gradHk(1,1,k)
+     &          + MP%EM%gradHk(2,2,k)
+     &          + MP%EM%gradHk(3,3,k))
+     &          * Psi(1:4,k)*MP%SD%Weight3D(k)
+               enddo
+            
+! PROJECTION            
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+            
+! ECRITURE            
+               do i = 1,4
+                  ProjVar(i) = Coeff(1)*PsiVert(1,i)
+     &                       + Coeff(2)*PsiVert(2,i)
+     &                       + Coeff(3)*PsiVert(3,i)
+     &                       + Coeff(4)*PsiVert(4,i)
+               
+                  write(IOS_SOL, '(E23.16)') ProjVar(i)
+               enddo
+            endif            
+            
+         enddo  
+      endif    
 
 ! AUTRES DONNEES NECESSAIRES AU REDEMARRAGE (NON LUES PAR LE POSTPROC)  
 ! RECUPERATION DES PAS DE TEMPS COURANTS   

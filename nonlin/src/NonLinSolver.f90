@@ -35,7 +35,7 @@
       integer, parameter, private               :: CONVERGENCE = 100
       integer, parameter, private               :: DIVERGENCE  = 101
       integer, parameter, private               :: GOON        = 102
-      integer, parameter, private               :: STATIONARY  = 103
+      integer, parameter, private               :: STATIONARY  = 100
       integer, parameter, private               :: DGDIM       = 128
 
 !======================================================================!
@@ -246,7 +246,7 @@
       
       integer                                      :: PrecDeg
       double precision, dimension(32)              :: Adim
-      logical, dimension(32)                       :: OptVar
+      logical, dimension(23)                       :: OptVar
       
       integer                                      :: nbElTag
       double precision                             :: ddum

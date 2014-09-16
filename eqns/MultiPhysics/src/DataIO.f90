@@ -401,7 +401,7 @@
       
       integer, intent(in)                          :: PrecDeg
       double precision, dimension(:), intent(in)   :: Adim
-      logical, dimension(:), intent(in)            :: OptVar
+      logical, dimension(:), intent(inout)         :: OptVar
   
       integer, intent(out)                         :: err
 
@@ -437,7 +437,35 @@
       N          = 1.0d0
       flag       = 0
       tag        = 0 
-    
+      
+! CORRECTION DES OPTIONS D'IMPRESSION
+      OptVar(1)  = OptVar(1)  .and. Stokes
+      OptVar(2)  = OptVar(2)  .and. Stokes .and. Turbulence
+      OptVar(3)  = OptVar(3)  .and. Stokes      
+      OptVar(4)  = OptVar(4)  .and. Stokes      
+      OptVar(5)  = OptVar(5)  .and. Stokes     
+      OptVar(6)  = OptVar(6)  .and. Stokes    
+      OptVar(7)  = OptVar(7)  .and. Stokes      
+      OptVar(8)  = OptVar(8)  .and. Stokes      
+      OptVar(9)  = OptVar(9)  .and. Stokes     
+      OptVar(10) = OptVar(10) .and. Stokes
+      
+      OptVar(11) = OptVar(11) .and. Heat      
+      OptVar(12) = OptVar(12) .and. Heat     
+      OptVar(13) = OptVar(13) .and. Heat .and. Turbulence
+      
+      OptVar(14) = OptVar(14) .and. Transport .and.  FDCapForce
+      OptVar(15) = OptVar(15) .and. Transport .and.  FDCapForce    
+      OptVar(16) = OptVar(16) .and. Transport .and.  FDCapForce
+      OptVar(17) = OptVar(17) .and. Transport .and.  FDCapForce
+      
+      OptVar(18) = OptVar(18) .and. Maxwell     
+      OptVar(19) = OptVar(19) .and. Maxwell     
+      OptVar(20) = OptVar(20) .and. Maxwell
+      OptVar(21) = OptVar(21) .and. Maxwell
+      OptVar(22) = OptVar(22) .and. Maxwell     
+      OptVar(23) = OptVar(23) .and. Maxwell     
+      
 ! J'AI MIS LES PRINCIPAUX CAS, IL VA SA DIRE QU'IL FAUDRA CERTAINEMENT
 ! AJOUTER D'AUTRE TEST.
 
