@@ -785,7 +785,7 @@
       FD%DnuTurbk = 0.0d0
             
 ! TERMES DE FORCES (SOURCES) 
-      idum = MAX(SD%nbFluid - 1, 1)
+      idum = MAX(SD%nbFluid, 1)
       allocate(FD%Gravityk(3,MAXQUAD), stat=err)
       
       if(err==0) allocate(FD%CapForcek(3,MAXQUAD,idum), stat=err)
@@ -2233,12 +2233,13 @@
      &   SD%MD,SD%ED,Curv,SamplePt,FD%kappa(:,FID),err
      &   )
 
-! EVALUATION DE LA FORCE CAPILLAIRE
+! EVALUATION DE LA FORCE CAPILLAIRE 
+! NOTE : SEULEMENT GAMMA CONSTANT EST GERE
       call SurfaceTension(SD%PD,SD%nbQuad3D,FID,1,FD%gammak(:,FID),err)
       do i = 1, nbGeoNode
-         FD%CapForceGeoCoef(1:SD%nbQuad3D,i,FID) = 
-     &   FD%gammak(1:SD%nbQuad3D,FID)*FD%kappa(i,FID)*
-     &   TR%GradFHat(1:SD%nbQuad3D,i,FID)*DeltaDirac()
+         FD%CapForceGeoCoef(1:3,i,FID) = 
+     &   FD%gammak(1,FID)*FD%kappa(i,FID)*
+     &   TR%GradFHat(1:3,i,FID)*DeltaDirac()
       enddo
 
 
@@ -4410,7 +4411,7 @@ CONTRAITES DE COURRANTS
 ! VECTEUR POUR FAIRE CA. CA EVITE D'ALLOUER....) 
                do i = 1, elNbVert
                   k = MP%SD%elVertInd(i)
-                  MP%FD%CapForceLocCoef(1,i,j) = 0.0d0 
+                  MP%FD%CapForceLocCoef(1,i,1) = 0.0d0 
                   
                   do j = 1, MP%SD%nbFluid - 1
                      MP%FD%CapForceLocCoef(1,i,1) = 
@@ -4452,13 +4453,14 @@ CONTRAITES DE COURRANTS
      &         MP%SD%OptVar(16) .or. 
      &         MP%SD%OptVar(17))then 
 ! INTERPOLATION DE LA FORCE CAPILLAIRE
+               MP%FD%CapForceLocCoef(:,:,1) = 0.0d0
                do i = 1, elNbVert
                   k = MP%SD%elVertInd(i)
                   do j = 1, MP%SD%nbFluid - 1
                      MP%FD%CapForceLocCoef(:,i,1) = 
      &               MP%FD%CapForceLocCoef(:,i,1) 
      &             + MP%FD%CapForceGeoCoef(:,k,j)
-                     enddo
+                  enddo
                enddo 
 
 ! CALCUL DE LA FORCE CAPILLAIRE
@@ -4520,7 +4522,7 @@ CONTRAITES DE COURRANTS
                   RHS = 0.0d0
                   do k = 1,MP%SD%nbQuad3D
                      RHS(1:4) = RHS(1:4) 
-     &             + MP%FD%CapForcek(2,k,1)*Psi(1:4,k)*MP%SD%Weight3D(k)
+     &             + MP%FD%CapForcek(3,k,1)*Psi(1:4,k)*MP%SD%Weight3D(k)
                   enddo
             
 ! PROJECTION            

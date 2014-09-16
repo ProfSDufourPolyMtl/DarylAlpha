@@ -940,8 +940,8 @@ class DarylDisplay:
 		Print_Option_Title=urwid.Text( [('title',"OPTIONS D'IMPRESSION")])
 # DYNAMIQUE DES FLUIDES
 		OptVar1_CheckBox=urwid.CheckBox("Viscosite", self.OptVar1.upper()=='.TRUE.', False, on_state_change=self.set_OptVar1_event)
-		OptVar2_CheckBox=urwid.CheckBox("Densite", self.OptVar2.upper()=='.TRUE.', False, on_state_change=self.set_OptVar2_event)
-		OptVar3_CheckBox=urwid.CheckBox("Viscosite turbulente", self.OptVar3.upper()=='.TRUE.', False, on_state_change=self.set_OptVar3_event)
+		OptVar2_CheckBox=urwid.CheckBox("Viscosite turbulente", self.OptVar2.upper()=='.TRUE.', False, on_state_change=self.set_OptVar2_event)
+		OptVar3_CheckBox=urwid.CheckBox("Densite", self.OptVar3.upper()=='.TRUE.', False, on_state_change=self.set_OptVar3_event)
 		OptVar4_CheckBox=urwid.CheckBox("Gamma(U)_12", self.OptVar4.upper()=='.TRUE.', False, on_state_change=self.set_OptVar4_event)
 		OptVar5_CheckBox=urwid.CheckBox("Gamma(U)_13", self.OptVar5.upper()=='.TRUE.', False, on_state_change=self.set_OptVar5_event)
 		OptVar6_CheckBox=urwid.CheckBox("Gamma(U)_23", self.OptVar6.upper()=='.TRUE.', False, on_state_change=self.set_OptVar6_event)
