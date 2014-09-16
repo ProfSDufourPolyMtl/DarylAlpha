@@ -5567,13 +5567,7 @@
       integer                                   :: neiF
       integer,dimension(:,:),pointer            :: elFaceGraph  =>NULL()
       integer,dimension(:,:),pointer            :: elEdgeGraph  =>NULL()
-      double precision,dimension(:,:),pointer   :: ElFCoordCur  =>NULL()
-      double precision,dimension(:,:),pointer   :: ElFCoordAss  =>NULL()
-      integer                                   :: nbCoord
-      double precision,dimension(:,:),pointer   :: elVertCur    =>NULL()
-      double precision,dimension(:,:),pointer   :: elVertAss    =>NULL()
       integer                                   :: elOffSet 
-      integer                                   :: elPolOffset
       integer                                   :: elNbVert
       integer                                   :: elNbEdgeNode
       integer                                   :: elNbFaceNode
@@ -5584,7 +5578,6 @@
       integer                                   :: elFNbIntNode
       integer                                   :: elTauNbIntNode
       integer                                   :: nbElTotNode
-      double precision,parameter                :: tol            =1d-10
       integer,dimension(4)                      :: vectFace
       integer,dimension(4)                      :: vectFaceAssEl
       integer,dimension(4,4)                    :: MappingMat
@@ -5608,7 +5601,7 @@
 !             D'UN MEME ELEMENT
 
 ! CREATION DU MAPPING
-! Attention : on prend en consideration uniquement un tetrahedre
+! ATTENTION : ON CONSIDERE UN TETRAHEDRE
       MappingMat      = 0
       MappingMat(1,2) = 5
       MappingMat(1,3) = 7
@@ -5643,8 +5636,6 @@
       elNbFace     = getElNbFace(ED, err)
 
       InterpTypeF   = getVarInterpType(ED, 'F1', err)
-      ! A VOIR #$%$#%#$%@#%#@$%#$
-
 !       InterpTypeTau = getVarInterpType(ED, 'T11', err)
 
 ! CALCUL DU OFFSET AU SEIN DE LA CONNECTIVITE POUR UN ELEMENT
@@ -5656,7 +5647,6 @@
 !              COMPOSANTE DE TAU (TAU33) POUR CREER LA TABLE DE 
 !              CORRESPONDANCE. DE TOUTE MANIERE, LES COMPOSANTES ONT LE 
 !              MEME NOMBRE DE DDL
-! A VOIR #$%$#%#$%@#%#@$%#$
 !       if(InterpTypeF>=InterpTypeTau)then
 !          elOffSet = getVarElNbNode(MD%ED,'',err) + 1
 !       else
@@ -5667,11 +5657,7 @@
 ! APRES DANS LA FONCTION GETFLUXTABLE, ON AJUSTE LE OFFSET POUR L'AUTRE
 
 !  ALLOCATION DES TABLES
-      allocate(ElFCoordCur(3,elNbFaceVert),stat=err)
-      if(err==0) allocate(ElFCoordAss(3,elNbFaceVert),stat=err)
-      if(err==0) allocate(elVertCur(3,elNbVert),stat=err)
-      if(err==0) allocate(elVertAss(3,elNbVert),stat=err)
-      if(err==0) allocate(tempVect(nbElTotNode-elOffset+1),stat=err)
+      allocate(tempVect(nbElTotNode-elOffset+1),stat=err)
       if(err/=0)then
           err = MEMORY_ERR()
           call WriteErrMessage(err,'FluxExtNode')
@@ -5683,76 +5669,77 @@
 
 ! CONSTRUCTION DES NUMEROTATIONS POUR LES FACES
       do i = 1, MD%nbElement
-          
+
          do j = 1, elNbFace
-          
-!    INITIALISATION DES TABLES DE NUMEROTATION A L ELEMENT AUQUEL
-!    APPARTIENT LE NOEUD
-!    CECI PERMET DE GERER LES NOEUDS QUI N APPARTIENNENT PAS A LA FACE
-!    PENDANT LE CALCUL DE L INTEGRALE SURFACIQUE, ILS SERONT IGNORES PAR 
-!    CONSTRUCTION
+
+! INITIALISATION DES TABLES DE NUMEROTATION A L ELEMENT AUQUEL
+! APPARTIENT LE NOEUD
+! CECI PERMET DE GERER LES NOEUDS QUI N APPARTIENNENT PAS A LA FACE
+! PENDANT LE CALCUL DE L INTEGRALE SURFACIQUE, ILS SERONT IGNORES PAR 
+! CONSTRUCTION
             if(MD%FT%isP2)then
                MD%FT%faceNumP(((elNbVert+elNbEdge)*(i-1)+1):
-     &                 ((elNbVert+elNbEdge)*(i-1)+elNbVert),j)= 
-     &                     MD%connect(elOffset:elOffSet+elNbVert-1,i)
+     &                 ((elNbVert+elNbEdge)*(i-1)+elNbVert+elNbEdge),j)= 
+     &              MD%connect(elOffset:elOffSet+elNbVert+elNbEdge-1,i)
 
                MD%FT%ElNumP(((elNbVert+elNbEdge)*(i-1)+1):
      &            ((elNbVert+elNbEdge)*(i-1)+elNbVert),j)= i
+
+! ON VA CHERCHER LES SOMMETS
+               vectFace = MD%FT%faceNumP(((elNbVert+elNbEdge)*(i-1)+1):  
+     &            ((elNbVert+elNbEdge)*(i-1)+elNbVert),j)
             else
 
                MD%FT%faceNumP((elNbVert*(i-1)+1):  
      &            (elNbVert*(i-1)+elNbVert),j)=
-     &                     MD%connect(elOffset:elOffSet+elNbVert-1,i) ! (elOffset:,i)
+     &                     MD%connect(elOffset:elOffSet+elNbVert-1,i) 
                MD%FT%ElNumP((elNbVert*(i-1)+1):  
      &            (elNbVert*(i-1)+elNbVert),j)= i
+
+! ON VA CHERCHER LES SOMMETS
+               vectFace = MD%FT%faceNumP((elNbVert*(i-1)+1):  
+     &            (elNbVert*(i-1)+elNbVert),j)
             endif
 
-! ATTENTION : SI P2, ON CONSTRUIT P1 ET A PARTIR DE P1 ON TROUVE LES NOEUDS
-!             SUR LES ARRETES CORRESPONDANTS. ON PREND EN CONSIDERATION UN
-!             TETRAEDRE.
-            
-!     ON VA CHERCHER LES SOMMETS
-            vectFace = MD%connect(elOffSet:elOffSet+elNbVert-1,i) 
-!     ON INITIALISE LES ELEMENTS CORRESPONDANTS A L AUTO-REFERENCE
+! ON INITIALISE LES ELEMENTS CORRESPONDANTS A L AUTO-REFERENCE
             vectFaceAssEl = i
 
-            ElFCoordCur = MD%coord(:,MD%connect(elFaceGraph(:,j),i))
-!           On identifie l'element qui partage la face
+! ON IDENTIFIE L'ELEMENT QUI PARTAGE LA FACE 
             neiE = MD%neighbor(i,j,1)
             if(neiE==0)then
                neiE=i
                neiF=j
             else
-!             On identifie la face qui correspond du point de vue ce cet
-!             element
+! ON IDENTIFIE LA FACE QUI CORRESPOND DU POINT DE VUE DE CET ELEMENT
                neiF = MD%neighbor(i,j,2)
             endif
-            ElFCoordAss = MD%coord(:,MD%connect(elFaceGraph(:,neiF),
-     &                             neiE))
 
-!            On trouve quels noeuds correspondent 
-!            ATTENTION : il prend pour acquis des tetraedres...
-!            ATTENTION : JE L IMPLEMENTE SEULEMENT POUR P1... A MODIFIER
-!                        POUR P2, P3 ,.....
+! NOTE LES NOEUDS CORRESPONDANTS
             do l = 1, elNbFaceVert
-               if(maxval(abs(ElFCoordAss(:,1)-ElFCoordCur(:,l)))<tol)
-     &           then
+               if(
+     &            MD%connect(elFaceGraph(1,neiF),neiE)
+     &            -MD%connect(elFaceGraph(l,j),i)==0
+     &           )then
                   vectFace(elFaceGraph(l,j)) = MD%connect
      &            (
      &            (elFaceGraph(1,neiF)+elOffSet-1),
      &            neiE
      &            )
                   vectFaceAssEl(elFaceGraph(l,j)) = neiE
-               elseif(maxval(abs(ELFCoordAss(:,2)-ElFCoordCur(:,l)))<
-     &           tol)then
+               elseif(
+     &            MD%connect(elFaceGraph(2,neiF),neiE)
+     &            -MD%connect(elFaceGraph(l,j),i)==0
+     &           )then
                   vectFace(elFaceGraph(l,j))= MD%connect
      &            (
      &            (elFaceGraph(2,neiF)+elOffSet-1),
      &            neiE
      &            )
                   vectFaceAssEl(elFaceGraph(l,j)) = neiE
-               elseif(maxval(abs(ELFCoordAss(:,3)-ElFCoordCur(:,l)))<
-     &           tol)then
+               elseif(
+     &            MD%connect(elFaceGraph(3,neiF),neiE)
+     &            -MD%connect(elFaceGraph(l,j),i)==0
+     &           )then
                   vectFace(elFaceGraph(l,j))= MD%connect
      &            (
      &            (elFaceGraph(3,neiF)+elOffSet-1),
@@ -5767,25 +5754,25 @@
             enddo
            
             if(MD%FT%isP2)then
+! NOEUDS SUR LES SOMMETS
                MD%FT%faceNumP(((elNbVert+elNbEdge)*(i-1)+1):
      &                 ((elNbVert+elNbEdge)*(i-1)+elNbVert),j)= vectFace
 
                MD%FT%ElNumP(((elNbVert+elNbEdge)*(i-1)+1):
      &            ((elNbVert+elNbEdge)*(i-1)+elNbVert),j)= vectFaceAssEl
 
-!              ON COMPLETE POUR LES NOEUDS SUR LES EDGES
+! ON COMPLETE POUR LES NOEUDS SUR LES EDGES
                tempVect = MD%connect(elOffset:nbElTotNode,neiE)
 
                do l = 1, elNbEdge
                   noeud1 = vectFace(elEdgeGraph(1,l))
                   noeud2 = vectFace(elEdgeGraph(2,l))
-!                 LEUR POSITION COLONNE DANS LA LIGNE DE L'ELEMENT DANS 
-!                 LE TABLEAU CONNECT
+! LEUR POSITION COLONNE DANS LA LIGNE DE L'ELEMENT DANS LE TABLEAU 
+! CONNECT                
                   position1 = 
      &            maxloc(tempVect,dim=1,mask=(tempVect==noeud1))
                   position2 =
      &            maxloc(tempVect,dim=1,mask=(tempVect==noeud2))
-
                   if(position1 == 0 .or. position2 ==0)then
                      positionNdEdge = 
      &                   MappingMat(elEdgeGraph(1,l),elEdgeGraph(2,l))
@@ -5794,45 +5781,37 @@
      &                       MD%connect(positionNdEdge+elOffSet-1,i)
                      MD%FT%ElNumP
      &                     ((elNbVert+elNbEdge)*(i-1)+elNbVert+l,j) = i
+
                   else
 
-!                 ON CHERCHE LA POSITION DU NOEUD SUR L'ARRETE DANS 
-!                 CONNECT. A NOTER, ON PREND EN CONSIDERATION QUE 
-!                 L'ELEMENT DU CHAMP DE VITESSE EST PLUS RICHE QUE CELUI
-!                 DE F OU TAU.
+! ON CHERCHE LA POSITION DU NOEUD SUR L'ARRETE DANS CONNECT. A NOTER, ON
+! PREND EN CONSIDERATION QUE L'ELEMENT DU CHAMP DE VITESSE EST PLUS 
+! RICHE QUE CELUI DE F OU TAU.
                      positionNdEdge = MappingMat(position1,position2)
 
-!                 ON TROUVE LE NOEUD ANALOGUE DANS L'ELEMENT ASSOCIE ET
-!                 ON L'INSERE
-
+! ON TROUVE LE NOEUD ANALOGUE DANS L'ELEMENT ASSOCIE ET ON L'INSERE
                      MD%FT%faceNumP
      &                       ((elNbVert+elNbEdge)*(i-1)+elNbVert+l,j) = 
      &               MD%connect(positionNdEdge+elOffSet-1,neiE)
                      MD%FT%ElNumP
-     &                   ((elNbVert+elNbEdge)*(i-1)+elNbVert+l,j) = neiE
-
+     &                   ((elNbVert+elNbEdge)*(i-1)+elNbVert+l,j) = neiE         
                   endif
+
                enddo
+
             else
                MD%FT%faceNumP((elNbVert*(i-1)+1):
      &                      (elNbVert*(i-1)+elNbVert),j)= vectFace
                MD%FT%ElNumP((elNbVert*(i-1)+1):
      &                      (elNbVert*(i-1)+elNbVert),j)= vectFaceAssEl
             endif
+
           enddo
 
       enddo
 
 !  DESALLOCATION DES TABLES
-      if(associated(ElFCoordCur)) deallocate(ElFCoordCur)
-      if(associated(ElFCoordAss)) deallocate(ElFCoordAss)
-      if(associated(elVertCur)) deallocate(elVertCur)
-      if(associated(elVertAss)) deallocate(elVertAss)
       if(associated(tempVect)) deallocate(tempVect)
-      nullify(ElFCoordCur)
-      nullify(ElFCoordAss)
-      nullify(elVertCur)
-      nullify(elVertAss)
       nullify(elFaceGraph)
       nullify(tempVect)
       return
