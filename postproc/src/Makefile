@@ -3,8 +3,8 @@ CFLAGS = -m64 -O2 -ansi -std=c99 -pedantic
 
 LDFLAGS =  
 
-CC 	 = /opt/gcc-4.9.0/bin/gcc
-#CC       = gcc
+#CC 	 = /opt/gcc-4.9.0/bin/gcc
+CC       = gcc
 
 DESTBIN  = ../bin
 
