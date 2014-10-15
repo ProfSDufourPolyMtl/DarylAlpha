@@ -9,7 +9,7 @@ PARDISO_MKL = 0
 PARDISO_PRJ = 1
 
 # Compilation des methodes projetees. (non incluses dans la version Maxwell)
-PROJ_KRYLOV = 1
+PROJ_KRYLOV = 0
 
 # La librairie HSL (non incluse/inscription + telechargement) 
 # Doivent etre presetes. Un modification du format ZD11 est necessaire voir README.
@@ -18,7 +18,7 @@ HSL = 1
 
 # La librairie MPI (incluse/gnu)
 # http://www.mpich.org/
-MPI = 0
+MPI = 1
 
 # La librairie metis/parmetis (incluse/gnu)
 # http://glaros.dtc.umn.edu/gkhome/views/metis

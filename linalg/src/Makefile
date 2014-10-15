@@ -13,27 +13,21 @@ LIBRARY = $(LIBNAME).a
 ARFLAGS = crsu
 
 OBJS	=	BlasAddons.o \
-		KrylovMethod.o \
-		LinearSolver.o \
 		Matrix.o \
-		Preconditioner.o 
-ifeq ($(HSL),1)
-  ifeq ($(PROJ_KRYLOV),1)
-OBJS   += ProjectedKrylovMethod.o \
-		Projection.o
-  endif 
-endif 
-OBJS   += UmfPackWrapper.o
+		MPIBlasAddons.o \
+		MPIKrylovMethod.o \
+		MPILinearSolver.o \
+		MPIPreconditioner.o 
 
-CINCLUDE=	-I $(UMFPACK_PATH)/Include \
-		-I $(AMD_PATH)/Include \
-		-I $(UFCONFIG_PATH)
+CINCLUDE=	
 
 ifeq ($(HSL),1)
 FINCLUDE=       -I $(HSL_PATH)/include/ \
-                -I ../../global/include/
+                -I ../../global/include/ \
+                -I $(MPI_PATH)/include/
 else
-FINCLUDE=       -I ../../global/include/
+FINCLUDE=       -I ../../global/include/ \
+		-I $(MPI_PATH)/include/
 endif
 
 INCLUDE = ../include/
@@ -47,39 +41,22 @@ lib:  $(OBJS)
 
 BlasAddons.o:./BlasAddons.f90
 	 $(F90) -c $(FFLAGS) ./BlasAddons.f90 $(FINCLUDE)
-
-KrylovMethod.o:./KrylovMethod.f90 BlasAddons.o Preconditioner.o
-	 $(F90) -c $(FFLAGS) ./KrylovMethod.f90 $(FINCLUDE)
 	 
 Matrix.o:./Matrix.f90 BlasAddons.o
-	 $(F90) -c $(FFLAGS) ./Matrix.f90 $(FINCLUDE)
+	 $(F90) -c $(FFLAGS) ./Matrix.f90 $(FINCLUDE) 
 	 
-Preconditioner.o:./Preconditioner.f90 BlasAddons.o
-	 $(F90) -c $(FFLAGS) ./Preconditioner.f90 $(FINCLUDE)
-	 
-ifeq ($(HSL),1)
-  ifeq ($(PROJ_KRYLOV),1)
-ProjectedKrylovMethod.o:./ProjectedKrylovMethod.f90 BlasAddons.o \
-			Projection.o Preconditioner.o
-	 $(F90) -c $(FFLAGS) ./ProjectedKrylovMethod.f90 $(FINCLUDE)
-	 
-Projection.o:./Projection.f90 BlasAddons.o
-	 $(F90) -c $(FFLAGS) ./Projection.f90 $(FINCLUDE)
-	 
-LinearSolver.o:./LinearSolver.f90 KrylovMethod.o Matrix.o \
-		ProjectedKrylovMethod.o BlasAddons.o
-	 $(F90) -c $(FFLAGS) ./LinearSolver.f90 $(FINCLUDE)
-  endif
-  else
-LinearSolver.o:./LinearSolver.f90 KrylovMethod.o Matrix.o BlasAddons.o
-	 $(F90) -c $(FFLAGS) ./LinearSolver.f90 $(FINCLUDE) 
-endif
-	 
-# umf4_f77wrapper.o ./umf4_f77wrapper.c
-# 	$(CC) -c $(CFLAGS) ./umf4_f77wrapper.c $(CINCLUDE)
+MPIBlasAddons.o:./MPIBlasAddons.f90 BlasAddons.o
+	 $(F90) -c $(FFLAGS) ./MPIBlasAddons.f90 $(FINCLUDE)
 
-UmfPackWrapper.o: ./UmfPackWrapper.c
-	$(CC) -c $(CFLAGS) ./UmfPackWrapper.c $(CINCLUDE)
+MPIKrylovMethod.o:./MPIKrylovMethod.f90 MPIBlasAddons.o MPIPreconditioner.o BlasAddons.o
+	 $(F90) -c $(FFLAGS) ./MPIKrylovMethod.f90 $(FINCLUDE)
+	 
+	 
+MPIPreconditioner.o:./MPIPreconditioner.f90 MPIBlasAddons.o BlasAddons.o
+	 $(F90) -c $(FFLAGS) ./MPIPreconditioner.f90 $(FINCLUDE)
+	 
+MPILinearSolver.o:./MPILinearSolver.f90 MPIKrylovMethod.o Matrix.o MPIBlasAddons.o BlasAddons.o
+	 $(F90) -c $(FFLAGS) ./MPILinearSolver.f90 $(FINCLUDE) 	 
 
 # This entry allows you to type " make clean " to get rid of
 # all object and module files

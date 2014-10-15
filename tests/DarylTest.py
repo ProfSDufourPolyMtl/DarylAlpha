@@ -13,7 +13,7 @@ def CompileProblem(problem, equation):
 
 # Résolution
 def SolveProblem(problem):
-	command = 'cd ' + problem + '; ./bin/Daryl.py ' + problem + '.data ' + problem + '.mesh'
+	command = 'cd ' + problem + '; ./bin/Daryl.py 2 ' + problem + '.data ' + problem + '.mesh'
 	os.system(command)
 
 # Comparaison
@@ -26,6 +26,9 @@ def CompareProblemSolution(problem, res):
 	for i in range(len(solution)):
 		basename = solution[i].split('.')[0]
 		ref = open(refpath+solution[i],'r')
+		
+		command = 'gunzip ' + solpath + basename + '.sol.gz'
+		os.system(command)
 		sol = open(solpath+basename+'.sol','r')
 
 		idum = ref.readline()
@@ -63,21 +66,24 @@ def CompareProblemSolution(problem, res):
 def DarylTestMain():
 
 	#os.remove('compare.res')
-	NSProblem     = ['poisplan', 'poisplan_debit']
-	NSEquation    = ['problem' , 'problem']
+	NSProblem     = ['poisplan']
+	NSEquation    = ['problem' ]
 	
-	HTProblem     = ['heat'   , 'heatUnstdDiff', 'heatConvect', 'boussNatConv']
-	HTEquation    = ['problem', 'problem'      , 'problem'    , 'problem'     ]
+	#NSProblem     = ['poisplan', 'poisplan_debit']
+	#NSEquation    = ['problem' , 'problem']
+	
+	#HTProblem     = ['heat'   , 'heatUnstdDiff', 'heatConvect', 'boussNatConv']
+	#HTEquation    = ['problem', 'problem'      , 'problem'    , 'problem'     ]
 
-	TRProblem     = ['transport', 'hyperConvect', 'hyperMass', 'hyperUnstd', 'hyperConvectDG', 'hyperMassDG', 'hyperUnstdDG']
-	TREquation    = ['problem'  ,  'problem'    , 'problem'  , 'problem'   ,'problem'        , 'problem'    , 'problem']
+	#TRProblem     = ['transport', 'hyperConvect', 'hyperMass', 'hyperUnstd', 'hyperConvectDG', 'hyperMassDG', 'hyperUnstdDG']
+	#TREquation    = ['problem'  ,  'problem'    , 'problem'  , 'problem'   ,'problem'        , 'problem'    , 'problem']
 
 	
-	MXProblem     = ['ampere' , 'ampere_current']
-	MXEquation    = ['problem', 'problem'   ]
+	#MXProblem     = ['ampere' , 'ampere_current']
+	#MXEquation    = ['problem', 'problem'   ]
 	
-	MixedProblem  = ['laplace', 'pois2fluids', 'pois3fluids', 'pois2fluidsDG', 'pois3fluidsDG']
-	MixedEquation = ['problem', 'problem'    , 'problem'	 , 'problem'	  , 'problem'      ]
+	#MixedProblem  = ['laplace', 'pois2fluids', 'pois3fluids', 'pois2fluidsDG', 'pois3fluidsDG']
+	#MixedEquation = ['problem', 'problem'    , 'problem'	 , 'problem'	  , 'problem'      ]
 	
 	problem  = []
 	equation = []
@@ -85,17 +91,17 @@ def DarylTestMain():
 	problem  = problem  + NSProblem
 	equation = equation + NSEquation
 	
-	problem  = problem  + HTProblem
-	equation = equation + HTEquation
+	#problem  = problem  + HTProblem
+	#equation = equation + HTEquation
 
-	problem  = problem  + TRProblem
-	equation = equation + TREquation
+	#problem  = problem  + TRProblem
+	#equation = equation + TREquation
 	
-	problem  = problem  + MXProblem
-	equation = equation + MXEquation
+	#problem  = problem  + MXProblem
+	#equation = equation + MXEquation
 	
-	problem  = problem  + MixedProblem
-	equation = equation + MixedEquation
+	#problem  = problem  + MixedProblem
+	#equation = equation + MixedEquation
 	
 	res = open('compare.res','w')
 	

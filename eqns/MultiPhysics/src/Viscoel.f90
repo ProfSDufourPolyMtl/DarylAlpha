@@ -8,7 +8,6 @@
       integer, parameter                        :: MAXPARAM  = 16
       double precision, parameter, private      :: LIMINF    = 1.0d-16
 
-
 !======================================================================!
 ! STRUCTURES DE DONNEES                                                !
 !======================================================================!

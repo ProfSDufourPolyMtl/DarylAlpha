@@ -23,6 +23,7 @@
       use ViscoelMod
       use DerivativeRecoveryMod
       use TypeExtensionMod
+      use MPI
       
       implicit none 
 !----------------------------------------------------------------------!
@@ -60,7 +61,7 @@
 !======================================================================!      
       type, private :: SharedData
 ! COMMUTATEUR D'EQUATION 
-      logical                                   :: Stokes =.false.
+      logical                                   :: Stokes       =.false.
       logical                                   :: Transport    =.false.
       logical                                   :: Heat         =.false.
       logical                                   :: Maxwell      =.false. 
@@ -141,12 +142,19 @@
 ! POINTS DE Quad SUR L'ELEMENT COURANT 
       double precision, dimension(:,:), pointer :: Quad3DK      =>NULL()
       
+! COMMUNICATIONS
+      double precision, dimension(:), pointer   :: DSEND_BUF    =>NULL()
+      double precision, dimension(:), pointer   :: DRECV_BUF    =>NULL()
+      integer                                   :: DBUF_LEN     = 0 
+      
 ! INFORMATIONS
       double precision                          :: debit        = 0.0d0 
       double precision                          :: current      = 0.0d0 
       double precision                          :: ACLoss       = 0.0d0
       double precision                          :: mass         = 0.0d0
       double precision, dimension(3)            :: vols         = 0.0d0
+      
+      
  
       end type SharedData
 !======================================================================!
@@ -463,6 +471,7 @@
       
       integer                                   :: i 
       integer                                   :: j
+      integer                                   :: idum
       character(len=CST_BUFFLEN)                :: from
       character(len=CST_BUFFLEN)                :: message 
       
@@ -567,6 +576,20 @@
          call WriteErrMessage(err, from, message)
          return
       endif
+      
+! COMMUNICATIONS
+      SD%DBUF_LEN = 4*getMeshGlbNbElement(SD%MD, err)
+      idum        = getMeshGlbNbDOF(SD%MD, err)
+      SD%DBUF_LEN = MAX(SD%DBUF_LEN, idum)    
+      
+      if(err==0) allocate(SD%DSEND_BUF(SD%DBUF_LEN), stat=err)
+      if(err==0) allocate(SD%DRECV_BUF(SD%DBUF_LEN), stat=err)
+      if(err /= 0) then 
+         err = MEMORY_ERR()
+         message = 'memoire insuffisante'
+         call WriteErrMessage(err, from, message)
+         return
+      endif
 
 ! ADIMENSIONALISATION
       SD%Adim   = Adim
@@ -664,8 +687,11 @@
       deallocate(SD%FaceJac2D);        nullify(SD%FaceJac2D)
       deallocate(SD%BndFace);          nullify(SD%BndFace)
       deallocate(SD%InflowFace);       nullify(SD%InflowFace)
-      deallocate(SD%FaceDW);    nullify(SD%FaceDW)
+      deallocate(SD%FaceDW);           nullify(SD%FaceDW)
       deallocate(SD%FaceDDLNeighbor);  nullify(SD%FaceDDLNeighbor)
+      deallocate(SD%DSEND_BUF);        nullify(SD%DSEND_BUF)
+      deallocate(SD%DRECV_BUF);        nullify(SD%DRECV_BUF)
+
       
       call delNI(SD%P1NI,err)
       
@@ -1533,6 +1559,7 @@
       double precision                          :: FDIFF
       double precision                          :: ti, tf
       character(len=2)                          :: var
+      integer                                   :: rank
 
 ! GESTION DES ERREURS
       character(len=CST_BUFFLEN)                :: message      = ''
@@ -1604,13 +1631,16 @@
             TR%SignedDist(i)  = PseudoConcentration(0,z,TR%eps)
             FDIFF             = MAX(FDIFF, ABS(Fi - TR%SignedDist(i)))
       enddo
-      if(.not. bypass)then
+      call MPI_COMM_RANK(MPI_COMM_WORLD,rank,err)
+      if((.not. bypass) .and. (rank==0))then
          WRITE(IOS_STDOUT,'(a,E12.4)') "Diffusion de F      : ", FDIFF
       endif
 
 ! POSSIBILITE DE CHANGER LA TOLERANCE DYNAMIQUEMENT
       if((FDIFF > TR%FDIFFTOL) .or. bypass)then
-         if(.not. bypass) WRITE(IOS_STDOUT,'(A)') "Mise-a-jour de F"
+         if((.not. bypass) .and. (rank==0))
+     &      WRITE(IOS_STDOUT,'(A)') "Mise-a-jour de F"
+     
          do i = 1, FnbDOF
             if(mode*FNumbr(i) <= nbUnknown)then
                SOL(FNumbr(i)) = TR%SignedDist(i)
@@ -1789,6 +1819,14 @@
       double precision                          :: ti, tf
       double precision                          :: dist
       character(len=2)                          :: Var
+      
+! POUR LES COMMUNICATIONS
+      double precision, dimension(:,:), pointer :: GLB_ISO     => NULL()
+      integer, dimension(:), pointer            :: OFFSET      => NULL()
+      integer, dimension(:), pointer            :: NB_ISO      => NULL()
+      integer                                   :: GLB_NB_ISO  = 0
+      integer                                   :: rank
+      integer                                   :: nbProc      
 
 ! GESTION DES ERREURS
       character(len=CST_BUFFLEN)                :: message      = ''
@@ -2076,6 +2114,56 @@
             enddo
          endif
       enddo     
+      
+! COMMUNICATION 
+      call MPI_COMM_RANK(MPI_COMM_WORLD,rank,err)
+      call MPI_COMM_SIZE(MPI_COMM_WORLD,nbProc,err)
+      
+      allocate(NB_ISO(nbProc),stat=err)
+      if(err == 0) allocate(OFFSET(nbProc),stat=err)
+      if(err/=0)then
+         message = 'memoire insuffisante'
+         call WriteErrMessage(err,from, message)
+         return
+      endif
+      
+      call MPI_ALLGATHER
+     &   (
+     &   TR%nbISOCoord, 1, MPI_INT, NB_ISO, 1, MPI_INT, MPI_COMM_WORLD, 
+     &   err
+     &   )
+     
+! CALCUL DE LA TAILL DES COMMUNICARIONS ET DES "OFFSETS"
+      GLB_NB_ISO = 0
+      OFFSET(1)  = 0
+      do i = 1, nbProc
+         GLB_NB_ISO        = GLB_NB_ISO  + NB_ISO(i)
+         NB_ISO(i)         = 3*NB_ISO(i)
+         if(i>1) OFFSET(i) = OFFSET(i-1) + NB_ISO(i-1)
+      enddo
+
+! ALLOCATION DE LA TABLE ISOCOORD GLOBALE
+      allocate(GLB_ISO(3,GLB_NB_ISO),stat=err)  
+      if(err/=0)then
+         message = 'memoire insuffisante'
+         call WriteErrMessage(err,from, message)
+         return
+      endif
+
+      call MPI_ALLGATHERV
+     &   (
+     &   TR%IsoCoord, 3*TR%nbISOCoord, MPI_DOUBLE, GLB_ISO, NB_ISO, 
+     &   OFFSET, MPI_DOUBLE, MPI_COMM_WORLD, err
+     &   ) 
+
+     
+      deallocate(TR%IsoCoord)
+      TR%IsoCoord => GLB_ISO
+      nullify(GLB_ISO)
+      
+      TR%nbIsoCoord  = GLB_NB_ISO
+      TR%maxIsoCoord = TR%nbIsoCoord
+      
       call cpu_time(time=tf)
       if(IOS_STATISTICS) 
      &  call runtime('Localisation de la surface libre', ti,tf)
@@ -3747,7 +3835,213 @@ CONTRAITES DE COURRANTS
 
       err = OK()
       return
-      end subroutine Assembly       
+      end subroutine Assembly  
+!======================================================================!
+!                                                                      !
+!======================================================================!
+      subroutine ProjectOptVar(RHS, LLTProjMat, ProjVar, PsiVert, err)
+      implicit none
+! ARGUMENTS
+      double precision, dimension(:), intent(inout)      :: RHS
+      double precision, dimension(:), intent(inout)      :: LLTProjMat
+      double precision, dimension(:), intent(inout)      :: ProjVar
+      double precision, dimension(:,:), intent(inout)    :: PsiVert
+      integer, intent(inout)                             :: err
+
+! VARIABLE
+      integer                                            :: i
+      double precision, dimension(4)                     :: Coeff
+
+            
+! PROJECTION            
+      call DLLTSOLVE(4, LLTProjMat, Coeff, RHS, err)
+            
+! ECRITURE            
+      do i = 1,4
+         ProjVar(i) = Coeff(1)*PsiVert(1,i)
+     &              + Coeff(2)*PsiVert(2,i)
+     &              + Coeff(3)*PsiVert(3,i)
+     &              + Coeff(4)*PsiVert(4,i)
+      enddo
+
+      err = OK()
+               
+      end subroutine ProjectOptVar
+!======================================================================!
+!                                                                      !
+!======================================================================! 
+      subroutine OptVarSetup(MP, e, SOL, err)
+! ARGUMENTS
+      type(MultiPhysicsData), intent(inout)                 :: MP
+      integer, intent(in)                                   :: e
+      double precision, dimension(:), intent(in)            :: SOL
+      integer                                               :: err
+
+! VARIABLES
+      integer                                               :: i 
+      integer                                               :: j
+      integer                                               :: elnbEdge
+      integer                                               :: elNbVert
+      integer                                               :: elTag
+      character(len=2)                                      :: var
+      double precision                                      :: jac
+
+! ON VA CHERCHER LA NUMEROTATION LOCALE
+      call getMeshElNumbr(MP%SD%MD,e,MP%SD%elNumbr, err)
+      call getMeshElVertex(MP%SD%MD,e,MP%SD%elVert,err)
+      call getMeshElVertInd(MP%SD%MD,e,MP%SD%elVertInd,err) 
+      
+      elNbVert  = getElNbVert(MP%SD%ED,err)
+      elNbEdge  = getElNbEdge(MP%SD%ED,err)
+
+! LA MATRICE DE TRANSFORMATION DES DERIVEES
+      call BkMat(MP%SD%elVert, MP%SD%Bk, jac, err)
+            
+! RECUPERATION DU MATERIAUX
+      ElTag = getMeshElTag(MP%SD%MD, e, err)
+! 
+
+!----------------------------------------------------------------------!
+!                       LE CHAMP DE VITESSE
+      if(getVarDOF(MP%SD%ED, 'U1', err) > 0)then
+! LES COEFFICIENTS 
+         i = 1
+         j = MP%FD%nbPhiU
+         call getElVarCoef
+     &        (
+     &        MP%SD%ED,'U1',MP%SD%elNumbr,SOL,MP%FD%U(i:j),err
+     &        )
+               
+         i =   MP%FD%nbPhiU + 1
+         j = 2*MP%FD%nbPhiU
+         call getElVarCoef
+     &        (
+     &        MP%SD%ED,'U2',MP%SD%elNumbr,SOL,MP%FD%U(i:j),err
+     &        )
+               
+         i = 2*MP%FD%nbPhiU + 1
+         j = 3*MP%FD%nbPhiU
+         call getElVarCoef
+     &        (
+     &        MP%SD%ED,'U3',MP%SD%elNumbr,SOL,MP%FD%U(i:j),err
+     &        )
+
+! TRANSFORMATION DES DERIVEES 
+         call evalBkNIGrad(MP%FD%UNI, MP%SD%Bk, err)
+         call getBkNIGrad(MP%FD%UNI, MP%FD%BkGradPhiU, err)
+
+! INTERPOLATION DE GRADU EN TOUT POINT DE Quad
+         call VectInterpNIGrad
+     &        (
+     &        MP%FD%UNI, MP%FD%U, MP%FD%GradUk, err
+     &        )
+
+! INTERPOLATION DE GAMMAU EN TOUT POINT DE Quad
+         call VectInterpNIGamma
+     &        (
+     &        MP%FD%UNI, MP%FD%U, MP%FD%GammaUk,err
+     &        )
+
+! INTERPOLATION DE OMEGA EN TOUT POINT DE Quad
+         call VectInterpNIOmega
+     &        (
+     &        MP%FD%UNI, MP%FD%U, MP%FD%OmegaUk, err
+     &        )
+      endif
+            
+!----------------------------------------------------------------------!
+!                       LE CHAMP MAGNETIQUE (VECTORIEL)
+      if(getVarDOF(MP%SD%ED, 'H', err) > 0)then      
+! L'ORIENTATION DES ARRETES
+         MP%SD%elEdgeSign(1:elNbEdge) = 
+     &   EdgeVectSign(MP%SD%ED,MP%SD%elVertInd)
+     
+! LES COEFFICIENTS 
+         call getElVarCoef
+     &        (
+     &        MP%SD%ED,'H',MP%SD%elNumbr,SOL,MP%EM%H,err
+     &        )
+
+! TRANSFORMATION DES INTERPOLANTS
+         call evalBkVI(MP%EM%HVI, MP%SD%Bk, MP%SD%elEdgeSign, err)
+         call evalBkVICurl
+     &        (
+     &        MP%EM%HVI, MP%SD%Bk, MP%SD%elEdgeSign, err
+     &        )
+
+         MP%EM%nbPsiH = getNbVI(MP%EM%HVI)
+
+! INTERPOLATION DE H EN TOUT POINT DE Quad
+         call InterpBkVI(MP%EM%HVI, MP%EM%H, MP%EM%Hk, err)
+               
+! INTERPOLATION DE GRADH EN TOUT POINT DE Quad
+         call InterpBkVIGrad(MP%EM%HVI,MP%EM%H,MP%EM%GradHk,err)
+
+! INTERPOLATION DE CURLH EN TOUT POINT DE Quad
+         call InterpBkVICurl(MP%EM%HVI,MP%EM%H,MP%EM%CurlHk,err)
+      endif
+!----------------------------------------------------------------------!
+!                       LA PSEUDO-CONCENTRATION
+
+      if(MP%SD%nbFluid > 1)then
+! LES COEFFICIENTS
+         do i = 1, MP%SD%nbFluid - 1
+            var = 'F1'
+            if(i == 2) var = 'F2'
+                  
+            call getElVarCoef
+     &           (
+     &           MP%SD%ED,var,MP%SD%elNumbr,MP%TR%SOLSTAR,
+     &           MP%TR%Fhat(:,i),err
+     &           )
+
+! INTERPOLATION DE LA PSEUDO CONCENTRATION
+            call InterpNI
+     &           (
+     &           MP%TR%FNI,MP%TR%FHat(:,i),MP%TR%FHatk(:,i),err
+     &           )
+         enddo
+      endif 
+ 
+      err = OK()
+      return         
+      end subroutine OptVarSetup
+!======================================================================!
+!                                                                      !
+!======================================================================!
+      subroutine WriteOptVar
+     &   (
+     &   rank, nbDOF, DSEND_BUF, DRECV_BUF, err
+     &   )
+      implicit none
+! ARGUMENTS
+      integer, intent(in)                                :: rank
+      integer, intent(in)                                :: nbDOF
+      double precision, dimension(:), intent(inout)      :: DSEND_BUF
+      double precision, dimension(:), intent(inout)      :: DRECV_BUF
+      integer                                            :: err
+
+! VARIABLE
+      integer                                            :: i
+
+! COMMUNICATION
+      call MPI_REDUCE
+     &     (
+     &     DSEND_BUF, DRECV_BUF, nbDOF, MPI_DOUBLE, MPI_SUM, 0, 
+     &     MPI_COMM_WORLD, err
+     &     )
+
+! ECRITURE
+      if(rank==0)then
+        do i = 1, nbDOF
+          write(IOS_SOL,'(E23.16)') DRECV_BUF(i)
+        enddo
+      endif
+
+      
+      err = OK()
+      return
+      end subroutine WriteOptVar
 !======================================================================!
 !                                                                      !
 !======================================================================!     
@@ -3788,7 +4082,8 @@ CONTRAITES DE COURRANTS
       integer                                   :: nbPsi
       double precision                          :: jac
       integer                                   :: idum
-      integer                                   :: elnbEdge
+      integer                                   :: nbF
+      integer                                   :: elnbEdge    
       
 ! ATTENTION ICI J'UTILISE LE FAIT QUE JE SAIS QUE P1DISC A 4 FONCTIONS
 ! D'INTERPOLATION. CE N'EST PAS PROPRE COMME FACON DE FAIRE, MAIS CA 
@@ -3800,75 +4095,114 @@ CONTRAITES DE COURRANTS
       double precision, dimension(4)            :: Coeff
       double precision                          :: a,b,c
       type(NodalInterp)                         :: PsiNI
+      integer                                   :: FINDEX
+      integer                                   :: LINDEX
+      integer                                   :: elGlb
+      
+! VARIABLE POUR LES COMMUNICATIONS
+      integer                                   :: rank
+      integer                                   :: GLBNBDOF
+      integer, dimension(:), pointer            :: EPART       =>NULL()
+      integer, dimension(:), pointer            :: EPERM       =>NULL()
+      integer, dimension(:), pointer            :: EXPAND      =>NULL()
+      integer, dimension(:), pointer            :: SHARE_PART  =>NULL()
+      integer, dimension(:), pointer            :: WEIGHT      =>NULL()  
+      integer                                   :: NB_SHARE
+      integer                                   :: GLBnbOptDOF
+      integer                                   :: GLBnbElement
+      integer                                   :: shift
+      double precision                          :: mass
+      double precision, dimension(3)            :: vols
+      double precision                          :: Q  
+      
+! COMMUNICATION
+      call MPI_COMM_RANK(MPI_COMM_WORLD,rank,err)      
+      call getMeshExpand(MP%SD%MD,EXPAND,err)
+      call getMeshPartition(MP%SD%MD, EPART, EPERM, err)
+      call getMeshCommTbl(MP%SD%MD, WEIGHT, SHARE_PART, NB_SHARE, err)
+      
+! AUTRE DONNEES IMPORTANTES
+      nbDOF        = getMeshNbDOF(MP%SD%MD, err)
+      GLBnbElement = getMeshGlbNbElement(MP%SD%MD, err)            
+      GLBNBDOF     = getMeshGlbNbDOF(MP%SD%MD, err)
+      GLBnbOptDOF  = getMeshGlbnbOptDOF(MP%SD%MD, err)
+      
+      call MPI_DVECT_WGT_EXPAND_REDUCE
+     &  (
+     &  SOL, nbDOF, EXPAND, WEIGHT, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,  
+     &  GLBNBDOF, MPI_SUM, 0, err 
+     &  )  
+      
 ! ALLOCATION
       call newNI(PsiNI, MP%SD%Quad3D, MP%SD%nbQuad3D,'P1DISC',err)
       call getNI(PSiNI,Psi,err)
+      
 ! INITIALISATION
       call getElCoord(MP%SD%ED,elCoord,err)
       PsiVert(1,1:4)   = 1.0d0
       PsiVert(2:4,1:4) = elCoord(1:3,1:4) - 0.25d0 
       
 ! ATTRIBUTION DU NOM DE FICHIER
-      filename_ext = trim(filename)
-      nbOfZero = FLOOR(LOG10(1.0d0*maxTimeStep))
-      
-      if(iterNb >= 0) then 
-         filename_ext = trim(filename_ext)//'_'
-      else 
-         filename_ext = trim(filename_ext)//'_err_'
-      endif
- 
-      if(iterNb == 0)then
-         nbz = 0
-      else
-         nbz = FLOOR(LOG10(1.0d0*abs(iterNb)))
-      endif
+      if(rank==0)then 
+         filename_ext = trim(filename)
+         nbOfZero = FLOOR(LOG10(1.0d0*maxTimeStep))
+         
+         if(iterNb >= 0) then 
+            filename_ext = trim(filename_ext)//'_'
+         else 
+            filename_ext = trim(filename_ext)//'_err_'
+         endif
+   
+         if(iterNb == 0)then
+            nbz = 0
+         else
+            nbz = FLOOR(LOG10(1.0d0*abs(iterNb)))
+         endif
 
-      if(nbOfZero /= 0 .and.  nbz < nbOfZero)then
-         do i = 1, nbOfZero - nbz
-            filename_ext = trim(filename_ext)//'0'
-         enddo
-      endif
+         if(nbOfZero /= 0 .and.  nbz < nbOfZero)then
+            do i = 1, nbOfZero - nbz
+               filename_ext = trim(filename_ext)//'0'
+            enddo
+         endif
 
 ! GESTION DU REDEMARRAGE
-      idum = iterNb
-      if(present(restart))then
-         if(restart) idum = mod(iterNb,2)
-      endif      
-      filename_ext = trim(filename_ext)//trim(itoaF95(abs(idum))) 
-      filename_ext = trim(filename_ext)//'.sol'
+         idum = iterNb
+         if(present(restart))then
+            if(restart) idum = mod(iterNb,2)
+         endif      
+         filename_ext = trim(filename_ext)//trim(itoaF95(abs(idum))) 
+         filename_ext = trim(filename_ext)//'.sol'
       
 ! ECRITURE DU FICHIER DE REDEMARRAGE
-      if(present(restart))then 
-         if(restart)then 
-            write(IOS_STDOUT,'(a)') 
-     &      "Ecriture de la solution de redemarrage"
+         if(present(restart))then 
+            if(restart)then 
+               write(IOS_STDOUT,'(a)') 
+     &         "Ecriture de la solution de redemarrage"
+            else
+               write(IOS_STDOUT,'(a)') "Ecriture de la solution"
+            endif
          else
             write(IOS_STDOUT,'(a)') "Ecriture de la solution"
          endif
-      else
-         write(IOS_STDOUT,'(a)') "Ecriture de la solution"
-      endif
 
-      open(unit=IOS_SOL, file=trim(filename_ext), action='write')
-      write(IOS_SOL, '(i0)')      iterNb
+         open(unit=IOS_SOL, file=trim(filename_ext), action='write')
+         write(IOS_SOL, '(i0)')      iterNb
 
 ! LES DDLS
-      nbDOF = getMeshNbDOF(MP%SD%MD, err)
-      write(IOS_SOL, '(i0)') nbDOF
+         write(IOS_SOL, '(i0)') GLBNBDOF
            
 ! GESTION DU REDEMARRAGE
-      nbOptDOF = GetMeshNbOptDOF(MP%SD%MD)
-      if(present(restart))then
-         if(restart) nbOptDOF = 0
-      endif
-      write(IOS_SOL, '(i0)') nbOptDOF
+         if(present(restart))then
+            if(restart) GLBnbOptDOF = 0
+         endif
+         write(IOS_SOL, '(i0)') GLBnbOptDOF
 
 ! LES VARIABLES ESSENTIELLES 
-      if(nbDOF > 0) then 
-         do i = 1, nbDOF
-          write(IOS_SOL,'(E24.17)') SOL(i) 
-         enddo
+         if(GLBNBDOF > 0) then 
+            do i = 1, GLBNBDOF
+            write(IOS_SOL,'(E24.17)') MP%SD%DRECV_BUF(i) 
+            enddo
+         endif
       endif
 
 ! LES VARIABLES OPTIONNELLES
@@ -3892,126 +4226,13 @@ CONTRAITES DE COURRANTS
          elNbEdge  = getElNbEdge(MP%SD%ED,err)
          nbElement = getMeshNbElement(MP%SD%MD, err)
 
-! BOUCLE SUR LES /L/MENTS
-         do e = 1, nbElement
-! ON VA CHERCHER LA NUMEROTATION LOCALE
-            call getMeshElNumbr(MP%SD%MD,e,MP%SD%elNumbr, err)
-            call getMeshElVertex(MP%SD%MD,e,MP%SD%elVert,err)
-            call getMeshElVertInd(MP%SD%MD,e,MP%SD%elVertInd,err)  
-
-! LA MATRICE DE TRANSFORMATION DES DERIVEES
-            call BkMat(MP%SD%elVert, MP%SD%Bk, jac, err)
-            
-! RECUPERATION DU MATERIAUX
-            ElTag = getMeshElTag(MP%SD%MD, e, err)
-! 
-
-!----------------------------------------------------------------------!
-!                       LE CHAMP DE VITESSE
-            if(getVarDOF(MP%SD%ED, 'U1', err) > 0)then
-! LES COEFFICIENTS 
-               i = 1
-               j = MP%FD%nbPhiU
-               call getElVarCoef
-     &              (
-     &              MP%SD%ED,'U1',MP%SD%elNumbr,SOL,MP%FD%U(i:j),err
-     &              )
-               
-               i =   MP%FD%nbPhiU + 1
-               j = 2*MP%FD%nbPhiU
-               call getElVarCoef
-     &              (
-     &              MP%SD%ED,'U2',MP%SD%elNumbr,SOL,MP%FD%U(i:j),err
-     &              )
-               
-               i = 2*MP%FD%nbPhiU + 1
-               j = 3*MP%FD%nbPhiU
-               call getElVarCoef
-     &              (
-     &              MP%SD%ED,'U3',MP%SD%elNumbr,SOL,MP%FD%U(i:j),err
-     &              )
-
-! TRANSFORMATION DES DERIVEES 
-               call evalBkNIGrad(MP%FD%UNI, MP%SD%Bk, err)
-               call getBkNIGrad(MP%FD%UNI, MP%FD%BkGradPhiU, err)
-
-! INTERPOLATION DE GRADU EN TOUT POINT DE Quad
-               call VectInterpNIGrad
-     &         (
-     &         MP%FD%UNI, MP%FD%U, MP%FD%GradUk, err
-     &         )
-
-! INTERPOLATION DE GAMMAU EN TOUT POINT DE Quad
-               call VectInterpNIGamma
-     &         (
-     &         MP%FD%UNI, MP%FD%U, MP%FD%GammaUk,err
-     &         )
-
-! INTERPOLATION DE OMEGA EN TOUT POINT DE Quad
-               call VectInterpNIOmega
-     &         (
-     &         MP%FD%UNI, MP%FD%U, MP%FD%OmegaUk, err
-     &         )
-            endif
-            
-!----------------------------------------------------------------------!
-!                       LE CHAMP MAGNETIQUE (VECTORIEL)
-            if(getVarDOF(MP%SD%ED, 'H', err) > 0)then      
-! L'ORIENTATION DES ARRETES
-               MP%SD%elEdgeSign(1:elNbEdge) = 
-     &         EdgeVectSign(MP%SD%ED,MP%SD%elVertInd)
-     
-! LES COEFFICIENTS 
-               call getElVarCoef
-     &              (
-     &              MP%SD%ED,'H',MP%SD%elNumbr,SOL,MP%EM%H,err)
-
-! TRANSFORMATION DES INTERPOLANTS
-               call evalBkVI(MP%EM%HVI, MP%SD%Bk, MP%SD%elEdgeSign, err)
-               call evalBkVICurl
-     &              (
-     &              MP%EM%HVI, MP%SD%Bk, MP%SD%elEdgeSign, err
-     &              )
-
-               MP%EM%nbPsiH = getNbVI(MP%EM%HVI)
-
-! INTERPOLATION DE H EN TOUT POINT DE Quad
-               call InterpBkVI(MP%EM%HVI, MP%EM%H, MP%EM%Hk, err)
-               
-! INTERPOLATION DE GRADH EN TOUT POINT DE Quad
-               call InterpBkVIGrad(MP%EM%HVI,MP%EM%H,MP%EM%GradHk,err)
-
-! INTERPOLATION DE CURLH EN TOUT POINT DE Quad
-               call InterpBkVICurl(MP%EM%HVI,MP%EM%H,MP%EM%CurlHk,err)
-            endif
-!----------------------------------------------------------------------!
-!                       LA PSEUDO-CONCENTRATION
-
-            if(MP%SD%nbFluid > 1)then
-! LES COEFFICIENTS
-               do i = 1, MP%SD%nbFluid - 1
-                  var = 'F1'
-                  if(i == 2) var = 'F2'
-                  
-                  call getElVarCoef
-     &            (
-     &            MP%SD%ED,var,MP%SD%elNumbr,MP%TR%SOLSTAR,
-     &            MP%TR%Fhat(:,i),err
-     &            )
-
-! INTERPOLATION DE LA PSEUDO CONCENTRATION
-                  call InterpNI
-     &            (
-     &            MP%TR%FNI,MP%TR%FHat(:,i),MP%TR%FHatk(:,i),err
-     &            )
-               enddo
-            endif     
-
-         
 ! PROJECTION ET ECRITURE DES VARIABLES OPTIONNELLES
 ! LA VISCOSITE
-            idum = MP%SD%nbFluid - 1
-            if(MP%SD%OptVar(1))then 
+         nbF = MP%SD%nbFluid - 1
+         if(MP%SD%OptVar(1))then 
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
 ! MULTIFLUIDE 
                do i = 1, MP%SD%nbFluid
                   call Viscosity
@@ -4021,10 +4242,10 @@ CONTRAITES DE COURRANTS
      &           )
                enddo 
                
-               if(idum > 0)then
+               if(nbF > 0)then
                   call PseudoConcMerge
      &           (
-     &           MP%SD%nbQuad3D, MP%TR%FHatk, idum, MP%FD%muk
+     &           MP%SD%nbQuad3D, MP%TR%FHatk, nbF, MP%FD%muk
      &           )
                endif
             
@@ -4045,13 +4266,29 @@ CONTRAITES DE COURRANTS
      &                       + Coeff(2)*PsiVert(2,i)
      &                       + Coeff(3)*PsiVert(3,i)
      &                       + Coeff(4)*PsiVert(4,i)
-               
-                  write(IOS_SOL, '(E23.16)') ProjVar(i)
                enddo
-            endif 
+               
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF, 
+     &           err
+     &           )               
+         endif 
             
 ! LA VISCOSITE TURBULENTE 
-            if(MP%SD%OptVar(2))then 
+         if(MP%SD%OptVar(2))then 
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
+               
                call EddyViscosity
      &         (
      &         MP%SD%TD, MP%SD%nbQuad3D, MP%FD%GammaUk, MP%FD%OmegaUk, 
@@ -4075,13 +4312,28 @@ CONTRAITES DE COURRANTS
      &                       + Coeff(2)*PsiVert(2,i)
      &                       + Coeff(3)*PsiVert(3,i)
      &                       + Coeff(4)*PsiVert(4,i)
-               
-                  write(IOS_SOL, '(E23.16)') ProjVar(i)
                enddo
-            endif 
+               
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )                          
+         endif 
              
 ! LA DENSITE            
-            if(MP%SD%OptVar(3))then 
+         if(MP%SD%OptVar(3))then 
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
 ! MULTIFLUIDE 
                do i = 1, MP%SD%nbFluid
                   call Density
@@ -4091,10 +4343,10 @@ CONTRAITES DE COURRANTS
      &           )
                enddo 
                
-               if(idum > 0)then
+               if(nbF > 0)then
                   call PseudoConcMerge
      &            (
-     &            MP%SD%nbQuad3D, MP%TR%FHatk, idum, MP%FD%rhok
+     &            MP%SD%nbQuad3D, MP%TR%FHatk, nbF, MP%FD%rhok
      &            )
                endif
             
@@ -4115,13 +4367,28 @@ CONTRAITES DE COURRANTS
      &                       + Coeff(2)*PsiVert(2,i)
      &                       + Coeff(3)*PsiVert(3,i)
      &                       + Coeff(4)*PsiVert(4,i)
-               
-                  write(IOS_SOL, '(E23.16)') ProjVar(i)
                enddo
-            endif             
+               
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )              
+         endif             
                    
 !  LE TEUR DU TAUX DES DEFORMATIONS COMPOSANTE 12
-            if(MP%SD%OptVar(4))then 
+         if(MP%SD%OptVar(4))then 
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
 ! INTEGRATION
                RHS = 0.0d0
                do k = 1,MP%SD%nbQuad3D
@@ -4139,13 +4406,28 @@ CONTRAITES DE COURRANTS
      &                       + Coeff(2)*PsiVert(2,i)
      &                       + Coeff(3)*PsiVert(3,i)
      &                       + Coeff(4)*PsiVert(4,i)
-               
-                  write(IOS_SOL, '(E23.16)') ProjVar(i)
                enddo
-            endif
+               
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )              
+         endif
 
 !  LE TEUR DU TAUX DES DEFORMATIONS COMPOSANTE 13
-            if(MP%SD%OptVar(5))then 
+         if(MP%SD%OptVar(5))then 
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
 ! INTEGRATION
                RHS = 0.0d0
                do k = 1,MP%SD%nbQuad3D
@@ -4163,13 +4445,28 @@ CONTRAITES DE COURRANTS
      &                       + Coeff(2)*PsiVert(2,i)
      &                       + Coeff(3)*PsiVert(3,i)
      &                       + Coeff(4)*PsiVert(4,i)
-               
-                  write(IOS_SOL, '(E23.16)') ProjVar(i)
                enddo
-            endif
+               
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )              
+         endif
                
 ! LE TEUR DU TAUX DES DEFORMATIONS COMPOSANTE 23  
-            if(MP%SD%OptVar(6))then
+         if(MP%SD%OptVar(6))then
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
 ! INTEGRATION
                RHS = 0.0d0
                do k = 1,MP%SD%nbQuad3D
@@ -4187,13 +4484,28 @@ CONTRAITES DE COURRANTS
      &                       + Coeff(2)*PsiVert(2,i)
      &                       + Coeff(3)*PsiVert(3,i)
      &                       + Coeff(4)*PsiVert(4,i)
+               enddo
                
-                  write(IOS_SOL, '(E23.16)') ProjVar(i)
-               enddo                          
-            endif  
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )                                     
+         endif  
             
 ! LA VORTICITE COMPOSANTE 1 
-            if(MP%SD%OptVar(7))then 
+         if(MP%SD%OptVar(7))then 
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
 ! INTEGRATION
                RHS = 0.0d0
                do k = 1,MP%SD%nbQuad3D
@@ -4211,13 +4523,28 @@ CONTRAITES DE COURRANTS
      &                       + Coeff(2)*PsiVert(2,i)
      &                       + Coeff(3)*PsiVert(3,i)
      &                       + Coeff(4)*PsiVert(4,i)
-               
-                  write(IOS_SOL, '(E23.16)') ProjVar(i)
                enddo
-            endif
+               
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )              
+         endif
                
 ! LA VORTICITE COMPOSANTE 2   
-            if(MP%SD%OptVar(8))then
+         if(MP%SD%OptVar(8))then
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err) 
 ! INTEGRATION
                RHS = 0.0d0
                do k = 1,MP%SD%nbQuad3D
@@ -4235,13 +4562,28 @@ CONTRAITES DE COURRANTS
      &                       + Coeff(2)*PsiVert(2,i)
      &                       + Coeff(3)*PsiVert(3,i)
      &                       + Coeff(4)*PsiVert(4,i)
-               
-                  write(IOS_SOL, '(E23.16)') ProjVar(i)
                enddo
-            endif
+               
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )              
+         endif
                
 ! LA VORTICITE COMPOSANTE 3 
-            if(MP%SD%OptVar(9))then
+         if(MP%SD%OptVar(9))then
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
 ! INTEGRATION
                RHS = 0.0d0
                do k = 1,MP%SD%nbQuad3D
@@ -4259,13 +4601,28 @@ CONTRAITES DE COURRANTS
      &                       + Coeff(2)*PsiVert(2,i)
      &                       + Coeff(3)*PsiVert(3,i)
      &                       + Coeff(4)*PsiVert(4,i)
+               enddo
                
-                  write(IOS_SOL, '(E23.16)') ProjVar(i)
-               enddo                          
-            endif                              
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )              
+         endif
             
 !  LA DIVERGENCE U
-            if(MP%SD%OptVar(10))then            
+         if(MP%SD%OptVar(10))then   
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
 ! INTEGRATION
                RHS = 0.0d0
                do k = 1,MP%SD%nbQuad3D
@@ -4285,13 +4642,28 @@ CONTRAITES DE COURRANTS
      &                       + Coeff(2)*PsiVert(2,i)
      &                       + Coeff(3)*PsiVert(3,i)
      &                       + Coeff(4)*PsiVert(4,i)
-               
-                  write(IOS_SOL, '(E23.16)') ProjVar(i)
                enddo
-            endif
+               
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )              
+         endif
 
 ! CONDUCTIVITE THERMIQUE
-            if(MP%SD%OptVar(11))then 
+         if(MP%SD%OptVar(11))then 
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
 ! MULTIFLUIDE 
                do i = 1, MP%SD%nbFluid
                   call ThermalConductivity
@@ -4301,10 +4673,10 @@ CONTRAITES DE COURRANTS
      &           )
                enddo 
                
-               if(idum > 0)then
+               if(nbF > 0)then
                   call PseudoConcMerge
      &                (
-     &                MP%SD%nbQuad3D, MP%TR%FHatk, idum, MP%HT%cvk
+     &                MP%SD%nbQuad3D, MP%TR%FHatk, nbF, MP%HT%cvk
      &                )
                endif
             
@@ -4324,13 +4696,28 @@ CONTRAITES DE COURRANTS
      &                       + Coeff(2)*PsiVert(2,i)
      &                       + Coeff(3)*PsiVert(3,i)
      &                       + Coeff(4)*PsiVert(4,i)
-               
-                  write(IOS_SOL, '(E23.16)') ProjVar(i)
                enddo
-            endif            
+               
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )              
+         endif
             
 ! CHALEUR SPECIFIQUE
-            if(MP%SD%OptVar(12))then 
+         if(MP%SD%OptVar(12))then 
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
 ! MULTIFLUIDE 
                do i = 1, MP%SD%nbFluid
                   call SpecificHeat
@@ -4340,10 +4727,10 @@ CONTRAITES DE COURRANTS
      &           )
                enddo 
                
-               if(idum > 0)then
+               if(nbF > 0)then
                   call PseudoConcMerge
      &                (
-     &                MP%SD%nbQuad3D, MP%TR%FHatk, idum, MP%HT%ckk)
+     &                MP%SD%nbQuad3D, MP%TR%FHatk, nbF, MP%HT%ckk)
                endif
             
 ! INTEGRATION
@@ -4362,13 +4749,28 @@ CONTRAITES DE COURRANTS
      &                       + Coeff(2)*PsiVert(2,i)
      &                       + Coeff(3)*PsiVert(3,i)
      &                       + Coeff(4)*PsiVert(4,i)
-               
-                  write(IOS_SOL, '(E23.16)') ProjVar(i)
                enddo
-            endif 
+               
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )              
+         endif
             
 ! LA DIFFUSIVITE THERMIQUE TURBULENTE 
-            if(MP%SD%OptVar(13))then 
+         if(MP%SD%OptVar(13))then 
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
                call EddyViscosity
      &         (
      &         MP%SD%TD, MP%SD%nbQuad3D, MP%FD%GammaUk, MP%FD%OmegaUk, 
@@ -4399,13 +4801,28 @@ CONTRAITES DE COURRANTS
      &                       + Coeff(2)*PsiVert(2,i)
      &                       + Coeff(3)*PsiVert(3,i)
      &                       + Coeff(4)*PsiVert(4,i)
-               
-                  write(IOS_SOL, '(E23.16)') ProjVar(i)
                enddo
-            endif 
-            
+               
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )              
+         endif
+         
 ! LA COURBURE
-            if(MP%SD%OptVar(14))then 
+         if(MP%SD%OptVar(14))then 
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
 ! INTERPOLATION DE LA COURBURE (J'UTILISE LA PREMIERE COMPOSANTE DU
 ! VECTEUR POUR FAIRE CA. CA EVITE D'ALLOUER....) 
                do i = 1, elNbVert
@@ -4441,16 +4858,30 @@ CONTRAITES DE COURRANTS
      &                       + Coeff(2)*PsiVert(2,i)
      &                       + Coeff(3)*PsiVert(3,i)
      &                       + Coeff(4)*PsiVert(4,i)
-               
-                  write(IOS_SOL, '(E23.16)') ProjVar(i)
                enddo
-            endif     
+               
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )              
+         endif
 
-            
 ! LA FORCE CAPILLAIRE COMPOSANTE
-            if(MP%SD%OptVar(15) .or. 
-     &         MP%SD%OptVar(16) .or. 
-     &         MP%SD%OptVar(17))then 
+! COMPOSANTE 1
+         if(MP%SD%OptVar(15))then 
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
+               
 ! INTERPOLATION DE LA FORCE CAPILLAIRE
                MP%FD%CapForceLocCoef(:,:,1) = 0.0d0
                do i = 1, elNbVert
@@ -4469,79 +4900,159 @@ CONTRAITES DE COURRANTS
      &         MP%FD%CapForcek(:,:,1),err
      &         )
                   
-! COMPOSANTE 1
-               if(MP%SD%OptVar(15))then
 ! INTEGRATION
-                  RHS = 0.0d0
-                  do k = 1,MP%SD%nbQuad3D
-                     RHS(1:4) = RHS(1:4) 
-     &             + MP%FD%CapForcek(1,k,1)*Psi(1:4,k)*MP%SD%Weight3D(k)
-                  enddo
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &            + MP%FD%CapForcek(1,k,1)*Psi(1:4,k)*MP%SD%Weight3D(k)
+               enddo
             
 ! PROJECTION            
-                  call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
             
 ! ECRITURE            
-                  do j = 1,4
-                     ProjVar(j) = Coeff(1)*PsiVert(1,j)
-     &                          + Coeff(2)*PsiVert(2,j)
-     &                          + Coeff(3)*PsiVert(3,j)
-     &                          + Coeff(4)*PsiVert(4,j)
+               do j = 1,4
+                  ProjVar(j) = Coeff(1)*PsiVert(1,j)
+     &                       + Coeff(2)*PsiVert(2,j)
+     &                       + Coeff(3)*PsiVert(3,j)
+     &                       + Coeff(4)*PsiVert(4,j)
+               enddo
                
-                     write(IOS_SOL, '(E23.16)') ProjVar(j)
-                  enddo
-               endif 
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )              
+         endif
                
 ! COMPOSANTE 2
-               if(MP%SD%OptVar(16))then
-! INTEGRATION
-                  RHS = 0.0d0
-                  do k = 1,MP%SD%nbQuad3D
-                     RHS(1:4) = RHS(1:4) 
-     &             + MP%FD%CapForcek(2,k,1)*Psi(1:4,k)*MP%SD%Weight3D(k)
+         if(MP%SD%OptVar(16))then 
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
+               
+! INTERPOLATION DE LA FORCE CAPILLAIRE
+               MP%FD%CapForceLocCoef(:,:,1) = 0.0d0
+               do i = 1, elNbVert
+                  k = MP%SD%elVertInd(i)
+                  do j = 1, MP%SD%nbFluid - 1
+                     MP%FD%CapForceLocCoef(:,i,1) = 
+     &               MP%FD%CapForceLocCoef(:,i,1) 
+     &             + MP%FD%CapForceGeoCoef(:,k,j)
                   enddo
+               enddo 
+
+! CALCUL DE LA FORCE CAPILLAIRE
+               call InterpNI2
+     &         (
+     &         MP%SD%P1NI,MP%FD%CapForceLocCoef(:,:,1),
+     &         MP%FD%CapForcek(:,:,1),err
+     &         )
+                  
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &            + MP%FD%CapForcek(2,k,1)*Psi(1:4,k)*MP%SD%Weight3D(k)
+               enddo
             
 ! PROJECTION            
-                  call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
             
 ! ECRITURE            
-                  do j = 1,4
-                     ProjVar(j) = Coeff(1)*PsiVert(1,j)
-     &                          + Coeff(2)*PsiVert(2,j)
-     &                          + Coeff(3)*PsiVert(3,j)
-     &                          + Coeff(4)*PsiVert(4,j)
+               do j = 1,4
+                  ProjVar(j) = Coeff(1)*PsiVert(1,j)
+     &                       + Coeff(2)*PsiVert(2,j)
+     &                       + Coeff(3)*PsiVert(3,j)
+     &                       + Coeff(4)*PsiVert(4,j)
+               enddo
                
-                     write(IOS_SOL, '(E23.16)') ProjVar(j)
-                  enddo
-               endif 
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )              
+         endif
                
 ! COMPOSANTE 3
-               if(MP%SD%OptVar(17))then
-! INTEGRATION
-                  RHS = 0.0d0
-                  do k = 1,MP%SD%nbQuad3D
-                     RHS(1:4) = RHS(1:4) 
-     &             + MP%FD%CapForcek(3,k,1)*Psi(1:4,k)*MP%SD%Weight3D(k)
+         if(MP%SD%OptVar(17))then 
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
+               
+! INTERPOLATION DE LA FORCE CAPILLAIRE
+               MP%FD%CapForceLocCoef(:,:,1) = 0.0d0
+               do i = 1, elNbVert
+                  k = MP%SD%elVertInd(i)
+                  do j = 1, MP%SD%nbFluid - 1
+                     MP%FD%CapForceLocCoef(:,i,1) = 
+     &               MP%FD%CapForceLocCoef(:,i,1) 
+     &             + MP%FD%CapForceGeoCoef(:,k,j)
                   enddo
+               enddo 
+
+! CALCUL DE LA FORCE CAPILLAIRE
+               call InterpNI2
+     &         (
+     &         MP%SD%P1NI,MP%FD%CapForceLocCoef(:,:,1),
+     &         MP%FD%CapForcek(:,:,1),err
+     &         )
+                  
+! INTEGRATION
+               RHS = 0.0d0
+               do k = 1,MP%SD%nbQuad3D
+                  RHS(1:4) = RHS(1:4) 
+     &            + MP%FD%CapForcek(3,k,1)*Psi(1:4,k)*MP%SD%Weight3D(k)
+               enddo
             
 ! PROJECTION            
-                  call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
+               call DLLTSOLVE(4, ProjMat, Coeff, RHS, err)
             
 ! ECRITURE            
-                  do j = 1,4
-                     ProjVar(j) = Coeff(1)*PsiVert(1,j)
-     &                          + Coeff(2)*PsiVert(2,j)
-     &                          + Coeff(3)*PsiVert(3,j)
-     &                          + Coeff(4)*PsiVert(4,j)
+               do j = 1,4
+                  ProjVar(j) = Coeff(1)*PsiVert(1,j)
+     &                       + Coeff(2)*PsiVert(2,j)
+     &                       + Coeff(3)*PsiVert(3,j)
+     &                       + Coeff(4)*PsiVert(4,j)
+               enddo
                
-                     write(IOS_SOL, '(E23.16)') ProjVar(j)
-                  enddo
-               endif                
-            endif  
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )              
+         endif
             
 
 ! LA PERMEABILITE
-            if(MP%SD%OptVar(18))then 
+         if(MP%SD%OptVar(18))then 
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
 ! MULTIFLUIDE 
                do i = 1, MP%SD%nbFluid
                   call Permeability
@@ -4552,10 +5063,10 @@ CONTRAITES DE COURRANTS
 
                enddo 
                
-               if(idum > 0)then
+               if(nbF > 0)then
                   call PseudoConcMerge
      &           (
-     &           MP%SD%nbQuad3D, MP%TR%FHatk, idum, MP%EM%muk
+     &           MP%SD%nbQuad3D, MP%TR%FHatk, nbF, MP%EM%muk
      &           )
                endif
             
@@ -4576,14 +5087,29 @@ CONTRAITES DE COURRANTS
      &                       + Coeff(2)*PsiVert(2,i)
      &                       + Coeff(3)*PsiVert(3,i)
      &                       + Coeff(4)*PsiVert(4,i)
-               
-                  write(IOS_SOL, '(E23.16)') ProjVar(i)
                enddo
-            endif 
+               
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )              
+         endif
 
              
 ! LA DENSITE            
-            if(MP%SD%OptVar(19))then 
+         if(MP%SD%OptVar(19))then 
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
 ! MULTIFLUIDE 
                do i = 1, MP%SD%nbFluid
                   call Resistivity
@@ -4593,10 +5119,10 @@ CONTRAITES DE COURRANTS
      &            )
                enddo 
                
-               if(idum > 0)then
+               if(nbF > 0)then
                   call PseudoConcMerge
      &            (
-     &            MP%SD%nbQuad3D, MP%TR%FHatk, idum, MP%EM%rhok
+     &            MP%SD%nbQuad3D, MP%TR%FHatk, nbF, MP%EM%rhok
      &            )
                endif
             
@@ -4617,13 +5143,28 @@ CONTRAITES DE COURRANTS
      &                       + Coeff(2)*PsiVert(2,i)
      &                       + Coeff(3)*PsiVert(3,i)
      &                       + Coeff(4)*PsiVert(4,i)
-               
-                  write(IOS_SOL, '(E23.16)') ProjVar(i)
                enddo
-            endif             
+               
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )              
+         endif
                        
 ! LA DENSITE DE COURANT COMPOSANTE 1
-            if(MP%SD%OptVar(20))then 
+         if(MP%SD%OptVar(20))then 
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
 ! INTEGRATION
                RHS = 0.0d0
                do k = 1,MP%SD%nbQuad3D
@@ -4640,13 +5181,28 @@ CONTRAITES DE COURRANTS
      &                       + Coeff(2)*PsiVert(2,i)
      &                       + Coeff(3)*PsiVert(3,i)
      &                       + Coeff(4)*PsiVert(4,i)
-               
-                  write(IOS_SOL, '(E23.16)') ProjVar(i)
                enddo
-            endif 
+               
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )              
+         endif
                
 ! LA DENSITE DE COURANT COMPOSANTE 2  
-            if(MP%SD%OptVar(21))then
+         if(MP%SD%OptVar(21))then
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
 ! INTEGRATION
                RHS = 0.0d0
                do k = 1,MP%SD%nbQuad3D
@@ -4663,13 +5219,28 @@ CONTRAITES DE COURRANTS
      &                       + Coeff(2)*PsiVert(2,i)
      &                       + Coeff(3)*PsiVert(3,i)
      &                       + Coeff(4)*PsiVert(4,i)
-               
-                  write(IOS_SOL, '(E23.16)') ProjVar(i)
                enddo
-            endif
+               
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )              
+         endif
                
 ! LA DENSITE DE COURANT COMPOSANTE 3   
-            if(MP%SD%OptVar(22))then
+         if(MP%SD%OptVar(22))then
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
 ! INTEGRATION
                RHS = 0.0d0
                do k = 1,MP%SD%nbQuad3D
@@ -4686,13 +5257,28 @@ CONTRAITES DE COURRANTS
      &                       + Coeff(2)*PsiVert(2,i)
      &                       + Coeff(3)*PsiVert(3,i)
      &                       + Coeff(4)*PsiVert(4,i)
+               enddo
                
-                  write(IOS_SOL, '(E23.16)') ProjVar(i)
-               enddo                          
-            endif 
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )              
+         endif
             
 !  LA DIVERGENCE H
-            if(MP%SD%OptVar(23))then            
+         if(MP%SD%OptVar(23))then   
+            call DZEROS(4*GLBnbElement, MP%SD%DSEND_BUF)
+            do e = 1, nbElement
+               call  OptVarSetup(MP, e, SOL, err)
 ! INTEGRATION
                RHS = 0.0d0
                do k = 1,MP%SD%nbQuad3D
@@ -4712,28 +5298,41 @@ CONTRAITES DE COURRANTS
      &                       + Coeff(2)*PsiVert(2,i)
      &                       + Coeff(3)*PsiVert(3,i)
      &                       + Coeff(4)*PsiVert(4,i)
-               
-                  write(IOS_SOL, '(E23.16)') ProjVar(i)
                enddo
-            endif            
-            
-         enddo  
+               
+! AJOUT AU BUFFER D'ENVOI
+               idum   = EPART(rank+1) - 1 + e
+               elGlb  = EPERM(idum)
+               FINDEX = 4*(elGlb-1) + 1
+               LINDEX = 4*(elGlb-1) + 4
+               MP%SD%DSEND_BUF(FINDEX:LINDEX) = ProjVar(1:4)            
+            enddo
+          
+            call WriteOptVar 
+     &           (
+     &           rank, 4*GLBnbElement, MP%SD%DSEND_BUF, MP%SD%DRECV_BUF,
+     &           err
+     &           )              
+         endif            
       endif    
 
 ! AUTRES DONNEES NECESSAIRES AU REDEMARRAGE (NON LUES PAR LE POSTPROC)  
-! RECUPERATION DES PAS DE TEMPS COURANTS   
-      dt = getTimeStep(MP%SD%TSD, err)
+! RECUPERATION DES PAS DE TEMPS COURANTS  
+      if(rank==0)then
+         dt = getTimeStep(MP%SD%TSD, err)
 
-      write(IOS_SOL, '(E24.17)')  time
-      write(IOS_SOL, '(E24.17)')  dt
-      write(IOS_SOL, '(E24.17)')  MP%SD%mass
-      write(IOS_SOL, '(3E24.17)') MP%SD%vols
-      write(IOS_SOL, '(E24.17)')  MP%SD%Debit
-      write(IOS_SOL, '(E24.17)')  MP%SD%current
-      write(IOS_SOL, '(E24.17)')  MP%SD%ACLoss
+         write(IOS_SOL, '(E24.17)')  time
+         write(IOS_SOL, '(E24.17)')  dt
+         write(IOS_SOL, '(E24.17)')  MP%SD%mass
+         write(IOS_SOL, '(3E24.17)') MP%SD%vols
+         write(IOS_SOL, '(E24.17)')  MP%SD%Debit
+         write(IOS_SOL, '(E24.17)')  MP%SD%current
+         write(IOS_SOL, '(E24.17)')  MP%SD%ACLoss
 
-      close(IOS_SOL)
-     
+         close(IOS_SOL)
+         
+         CALL SYSTEM('gzip -9 '//trim(filename_ext))
+      endif
       
       call delNI(PsiNI,err)
 
@@ -4741,7 +5340,7 @@ CONTRAITES DE COURRANTS
       return 
       end subroutine WriteSolution      
 !======================================================================!
-!                                                                      !
+! A RENDRE //                                                          !
 !======================================================================!
       subroutine ReadSolution
      &  (

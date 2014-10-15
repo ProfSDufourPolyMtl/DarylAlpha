@@ -125,7 +125,7 @@ class DarylDisplay:
 		self.TR_eps             = dataFile.readline().replace ( "\n", "" )
 		self.TR_DIFFTOL         = dataFile.readline().replace ( "\n", "" )
 		self.TR_Recovery        = dataFile.readline().replace ( "\n", "" )
-		self.TR_NbFluid        = dataFile.readline().replace ( "\n", "" )
+		self.TR_NbFluid         = dataFile.readline().replace ( "\n", "" )
 		self.A20                = dataFile.readline().replace ( "\n", "" )
 		self.A21                = dataFile.readline().replace ( "\n", "" )
 		self.A22                = dataFile.readline().replace ( "\n", "" )
@@ -163,7 +163,7 @@ class DarylDisplay:
 		self.maxTimeStep        = dataFile.readline().replace ( "\n", "" )
 		self.order              = dataFile.readline().replace ( "\n", "" )
 		self.adapt              = dataFile.readline().replace ( "\n", "" )
-		self.dt              = dataFile.readline().replace ( "\n", "" )
+		self.dt                 = dataFile.readline().replace ( "\n", "" )
 		self.dtMin              = dataFile.readline().replace ( "\n", "" )
 		self.dtRtol             = dataFile.readline().replace ( "\n", "" )
 		self.dtAtol             = dataFile.readline().replace ( "\n", "" )
@@ -1298,14 +1298,16 @@ class DarylDisplay:
 		LPrecond=urwid.CheckBox("Preconditionneur a gauche", self.LPrecond.upper()=='.TRUE.', False, on_state_change=self.set_LPrecond_event)
 		LPrecond=urwid.AttrWrap(LPrecond, 'checkbox', 'checkbox')
 		
-		LPType3 = self.create_radio_button(LPRECOND, '    ILUO', self.LPType.upper()=='ILUO', self.set_LPType_event)
-		LPType4 = self.create_radio_button(LPRECOND, '    MILUP', self.LPType.upper()=='MILUP', self.set_LPType_event)
+		LPType1 = self.create_radio_button(LPRECOND, '    ILUO', self.LPType.upper()=='ILUO', self.set_LPType_event)
+		LPType2 = self.create_radio_button(LPRECOND, '    MILUP', self.LPType.upper()=='MILUP', self.set_LPType_event)
+		LPType3 = self.create_radio_button(LPRECOND, '    SCHWARZ', self.LPType.upper()=='SCHWARZ', self.set_LPType_event)
 		
 		RPrecond=urwid.CheckBox("Preconditionneur a droite", self.RPrecond.upper()=='.TRUE.', False, on_state_change=self.set_RPrecond_event)
 		RPrecond=urwid.AttrWrap(RPrecond, 'checkbox', 'checkbox')
 		
-		RPType3 = self.create_radio_button(RPRECOND, '    ILUO', self.RPType.upper()=='ILUO', self.set_RPType_event)
-		RPType4 = self.create_radio_button(RPRECOND, '    MILUP', self.RPType.upper()=='MILUP', self.set_RPType_event)
+		RPType1 = self.create_radio_button(RPRECOND, '    ILUO', self.RPType.upper()=='ILUO', self.set_RPType_event)
+		RPType2 = self.create_radio_button(RPRECOND, '    MILUP', self.RPType.upper()=='MILUP', self.set_RPType_event)
+		RPType3 = self.create_radio_button(LPRECOND, '    SCHWARZ', self.RPType.upper()=='SCHWARZ', self.set_RPType_event)
 		
 		Tolerances    = urwid.Text( [('subtitle',"Tolerances")])
 		atol          = self.create_edit("   atol   : ", self.atol, self.edit_atol_event)
@@ -1314,17 +1316,19 @@ class DarylDisplay:
 
 		
 		
-		if(rules.PARDISO_MKL == 1 or rules.PARDISO_PRJ == 1):
-			pile1 = urwid.Pile([direct, PDS, UMF], focus_item=1)
-		else:
-			pile1 = urwid.Pile([direct, UMF], focus_item=1)
+		#if(rules.PARDISO_MKL == 1 or rules.PARDISO_PRJ == 1):
+			#pile1 = urwid.Pile([direct, PDS, UMF], focus_item=1)
+		#else:
+			#pile1 = urwid.Pile([direct, UMF], focus_item=1)
+			
+		pile1 = urwid.Pile([direct])
 			
 		pile2 = urwid.Pile([krylov, CG, MINRES, SYMMLQ, CGS, BICG, BICGSTAB, BICGSTAB2, QMR, TFQMR, GMRES, GCR], focus_item=1)
 		pile3 = urwid.Pile([projeted, PCG, PMINRES, PSYMMLQ, PCGS, PBICG, PBICGSTAB, PBICGSTAB2, PQMR, PTFQMR, PGMRES, PGCR], focus_item=1) 
 		
-		pile4 = urwid.Pile([parameter, Reordering, BlankTitle, LPrecond,LPType3,LPType4,BlankTitle,RPrecond,RPType3,RPType4,BlankTitle, Tolerances,atol,maxTol], focus_item=1)
+		pile4 = urwid.Pile([parameter, Reordering, BlankTitle, LPrecond,LPType1,LPType2,LPType3,BlankTitle,RPrecond,RPType1,RPType2,RPType3,BlankTitle, Tolerances,atol,maxTol], focus_item=1)
 		
-		solver = urwid.Columns([pile1, pile2, pile3,pile4],0, focus_column=0)
+		solver = urwid.Columns([pile1, pile2, pile4],0, focus_column=1)
 		
 		return solver
 		

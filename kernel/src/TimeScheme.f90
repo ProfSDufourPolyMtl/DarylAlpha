@@ -1,6 +1,6 @@
       module TimeSchemeMod
       use ErrorMod
-      use BlasAddonsMod
+      use MPI_BlasAddonsMod
       use TypeExtensionMod
       implicit none 
 ! NOTE :
@@ -354,7 +354,10 @@
 !======================================================================!
 !                                                                      !
 !======================================================================!
-      subroutine TimeSchemeUpdate(TSD, G, t, restart, NewtonFailure,err)
+      subroutine TimeSchemeUpdate
+     &   (
+     &   TSD, G, t, restart, NewtonFailure, COMM_WGT, COMM_PART, err
+     &   )
       implicit none 
 ! ARGUMENT(S)
       type(TimeSchemeData), intent(inout)             :: TSD
@@ -362,8 +365,9 @@
       double precision, intent(in)                    :: t
       logical, intent(out)                            :: restart
       logical, intent(in)                             :: NewtonFailure
-      integer, intent(out)                            :: err
-      
+      integer, dimension(:), intent(inout)            :: COMM_WGT
+      integer, dimension(:), intent(inout)            :: COMM_PART
+      integer, intent(out)                            :: err 
 ! VARIABLES
       integer                                   :: i
       double precision, dimension(:), pointer   :: ptr => NULL()
@@ -390,7 +394,7 @@
      
                TSD%nbFixedStep = MIN(TSD%nbFixedStep+1,TSD%Order+2)
                         
-               call TSDErrorEstimate(TSD, G, t, err)
+               call TSDErrorEstimate(TSD,G,t,COMM_WGT,COMM_PART,err)
                
                call TSDAdapt(TSD, t, restart, NewtonFailure, err)
             
@@ -626,12 +630,14 @@
 !======================================================================!
 !                                                                      !
 !======================================================================!
-      subroutine TSDErrorEstimate(TSD, G, t, err)
+      subroutine TSDErrorEstimate(TSD, G, t, COMM_WGT, COMM_PART, err)
       implicit none 
 ! ARGUMENTS
       type(TimeSchemeData), intent(inout)          :: TSD
       double precision, dimension(:), intent(in)   :: G
       double precision, intent(in)                 :: t
+      integer, dimension(:), intent(inout)         :: COMM_WGT
+      integer, dimension(:), intent(inout)         :: COMM_PART
       integer, intent(out)                         :: err 
       
 ! VARIABLES
@@ -649,7 +655,11 @@
 ! CALCUL DES ESTIMATIONS D'ERREURS      
       call DCOPY(TSD%nbEqns,G,1,TSD%tmp(1)%DP,1)
             
-      TSD%error(1)  = WRMSNRM(TSD%nbEqns,TSD%tmp(1)%DP,TSD%Weight)
+      TSD%error(1)  = MPI_WRMSNRM
+     &               (
+     &               TSD%nbEqns, TSD%tmp(1)%DP, TSD%Weight, 
+     &               COMM_WGT, COMM_PART
+     &               )
       TSD%terror(1) = TSD%error(1)
       
       dt = 1.0d0
@@ -661,7 +671,11 @@
          dt = dt*dtmp
                   
          call DSCAL(TSD%nbEqns,invDt,TSD%tmp(1)%DP,1)         
-         TSD%error(i+1)=WRMSNRM(TSD%nbEqns,TSD%tmp(1)%DP,TSD%Weight)
+         TSD%error(i+1) = MPI_WRMSNRM
+     &                  (
+     &                  TSD%nbEqns, TSD%tmp(1)%DP, TSD%Weight,
+     &                  COMM_WGT, COMM_PART
+     &                  )
          
          if(i == TSD%order + 1) TSD%errNrm = dt*TSD%error(i+1)
          
@@ -697,7 +711,11 @@
       double precision                       :: alphak
       double precision                       :: errNew
       integer                                :: action
-      double precision                       :: delta        
+      double precision                       :: delta 
+      integer                                :: rank
+      
+! ACQUISITION DU RANG DU PROCESSUS
+      call MPI_Comm_Rank(MPI_COMM_WORLD,rank,err)
            
 ! ! CORPS DE LA FONCTION 
 ! CHOIX DE L'ORDRE
@@ -748,12 +766,14 @@
          endif
          TSD%Order = 1
          
-         WRITE(*,*) 
-         WRITE(*,'(a)') "Adaptation du pas de temps et de l'ordre"
-         WRITE(*,'(a,e13.6)') "ck||Y-Y0|| = ", TSD%ck*TSD%errNrm 
-         WRITE(*,'(a,e13.6)') "dt         = ", TSD%dt
-!          WRITE(*,'(a,e13.6)') "ck         = ", TSD%ck
-         WRITE(*,'(a,i0)')    "ordre      =  ", TSD%order
+         if(rank==0)then
+            WRITE(*,*) 
+            WRITE(*,'(a)') "Adaptation du pas de temps et de l'ordre"
+            WRITE(*,'(a,e13.6)') "ck||Y-Y0|| = ", TSD%ck*TSD%errNrm 
+            WRITE(*,'(a,e13.6)') "dt         = ", TSD%dt
+   !          WRITE(*,'(a,e13.6)') "ck         = ", TSD%ck
+            WRITE(*,'(a,i0)')    "ordre      =  ", TSD%order
+         endif
          err = OK()
          return
       endif   
@@ -770,12 +790,14 @@
             TSD%dt = TSD%dtNew
          endif
          
-         WRITE(*,*) 
-         WRITE(*,'(a)') "Adaptation du pas de temps et de l'ordre"
-         WRITE(*,'(a,e13.6)') "ck||Y-Y0|| = ", TSD%ck*TSD%errNrm 
-         WRITE(*,'(a,e13.6)') "dt         = ", TSD%dt
-!          WRITE(*,'(a,e13.6)') "ck         = ", TSD%ck
-         WRITE(*,'(a,i0)')    "ordre      =  ", TSD%order
+         if(rank==0)then
+            WRITE(*,*) 
+            WRITE(*,'(a)') "Adaptation du pas de temps et de l'ordre"
+            WRITE(*,'(a,e13.6)') "ck||Y-Y0|| = ", TSD%ck*TSD%errNrm 
+            WRITE(*,'(a,e13.6)') "dt         = ", TSD%dt
+   !          WRITE(*,'(a,e13.6)') "ck         = ", TSD%ck
+            WRITE(*,'(a,i0)')    "ordre      =  ", TSD%order
+         endif
          
          err = OK()
          return
@@ -926,12 +948,14 @@
          endif
       endif
       
-      WRITE(*,*) 
-      WRITE(*,'(a)') "Adaptation du pas de temps et de l'ordre"
-      WRITE(*,'(a,e13.6)') "ck||Y-Y0|| = ", TSD%ck*TSD%errNrm 
-      WRITE(*,'(a,e13.6)') "dt         = ", TSD%dt
-!       WRITE(*,'(a,e13.6)') "ck         = ", TSD%ck
-      WRITE(*,'(a,i0)')    "ordre      =  ", TSD%order
+      if(rank==0)then
+         WRITE(*,*) 
+         WRITE(*,'(a)') "Adaptation du pas de temps et de l'ordre"
+         WRITE(*,'(a,e13.6)') "ck||Y-Y0|| = ", TSD%ck*TSD%errNrm 
+         WRITE(*,'(a,e13.6)') "dt         = ", TSD%dt
+   !       WRITE(*,'(a,e13.6)') "ck         = ", TSD%ck
+         WRITE(*,'(a,i0)')    "ordre      =  ", TSD%order
+      endif
                   
       err = OK()
       end subroutine TSDAdapt

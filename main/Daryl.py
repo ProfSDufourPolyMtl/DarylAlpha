@@ -9,21 +9,28 @@ def RootDir():
 	return './'
 	#return str(os.getenv('Daryl_DIR'))+'/Daryl3D_SEQ/'
 	
+def MPI_EXEC():
+	return str(os.getenv('MPI_EXEC'))
+	
 #========================================================================================#
 #                                                                                        #
 #========================================================================================#
 def Help():
 	print ""
 	print "UTILISATION :" 
-	print "\t$(DarylBIN)/Daryl.py fichier.data fichier.mesh"
-	print "\t$(DarylBIN)/Daryl.py fichier.data fichier.mesh fichier.sol"
+	print "\t$(DarylBIN)/Daryl.py help"
+	print "\t$(DarylBIN)/Daryl.py data"
+	print "\t$(DarylBIN)/Daryl.py default"
+	print "\t$(DarylBIN)/Daryl.py fichier.data"
+	print "\t$(DarylBIN)/Daryl.py nbProcs fichier.data fichier.mesh"
+	print "\t$(DarylBIN)/Daryl.py nbProcs fichier.data fichier.mesh fichier.sol"
 	print "\nREMARQUE:"
 	print "$(DarylBIN)/Daryl.py est equivalent a python $(DarylBIN)/Daryl.py" 
 	print ""
 #========================================================================================#
 #                                                                                        #
 #========================================================================================#	
-def solve(dataFile, meshFile, solFile, linker):
+def solve(nbProcs, dataFile, meshFile, solFile, linker):
 	root = RootDir()
 	
 # VERIFICATION DE L'EXISTENCE DES FICHIERS EN ENTREE
@@ -77,7 +84,8 @@ def solve(dataFile, meshFile, solFile, linker):
 		
 # LANCEMENT DE Daryl
 	#command = root+'bin/Daryl.exe'
-        command = 'export LANG=C; '+root+'bin/Daryl.exe'
+        command = 'export LANG=C; ' + MPI_EXEC() + ' -np ' + str(nbProcs) + ' ' + root + 'bin/Daryl.exe'
+        #print command
 	
 	try:	
 		os.system(command)
@@ -89,6 +97,11 @@ def solve(dataFile, meshFile, solFile, linker):
 #                                                                                        #
 #========================================================================================#
 def DarylMain():
+	if(MPI_EXEC().strip() == 'None'):
+		print 'Vous devex definir la variable d''environnement MPI_EXEC.'
+		print 'MPI_EXEC = chemin vers l''executable mpiexec adequat'
+		return
+	
 	nargc = 0
 	args  = sys.argv[1:]
 	nbArgs = len(args)
@@ -98,7 +111,7 @@ def DarylMain():
 
 # VERIFICATION DE LA PRESENCE D'ARGUMENT
 	if ( nbArgs == 0):
-		print "\nERREUR : Aucun fichier en entree\n"
+		print "\nERREUR : Aucun argument en entree\n"
 		Help()
 		return 
 
@@ -116,14 +129,35 @@ def DarylMain():
 		DarylUI.DarylDisplay().printDefault()
 		return
 		
-	if(args[0].strip().lower() == 'test'):
-		print "A venir!!!"
-		return
+	if(nbArgs == 1):
+		currArg = args[0]
+		currArg = currArg.split('.')
+		length  = len(currArg)
+
+		if(length < 2 ):
+			print "ERREUR : Le premier fichier en entree possede pas d'extension"
+			Help()
+			return
+		else:
+			if(currArg[length-1] ==  'data'):
+				DarylUI.DarylDisplay().main(currArg[0].strip())
+				return
+			else:
+				print "ERREUR : Le fichier en entree n'a pas l'extension data."
+				Help()
+				return
 		
 	
 # DEBUT DU TEST SUR LA VALIDITEE DES EXTENSIONS
-	if(nbArgs >= 1):
-		currArg = args[0]
+	if(nbArgs >= 3):
+		nbProcs  = int(args[0])
+		if(nbProcs < 2):
+			print "ERREUR : Le code est parallel i.e. le nombre de "
+			print "processus doit etre superieur a 1!"
+			return
+		
+		
+		currArg = args[1]
 		currArg = currArg.split('.')
 		length  = len(currArg)
 
@@ -132,50 +166,49 @@ def DarylMain():
 			return
 		else:
 			if(currArg[length-1] ==  'data'):
-				dataFile = args[0]
+				dataFile = args[1]
 				Prefix = currArg[0]
-				#linker  = 'ln -sf '
 				linker = 'cp '
 				
-				if(nbArgs == 1):
-					DarylUI.DarylDisplay().main(currArg[0].strip())
-					return
-				
-				if(nbArgs >= 2):
-					currArg = args[1]
+				if(nbArgs >= 3):
+					currArg = args[2]
 					currArg = currArg.split('.')
 					Prefix  = currArg[0]
 					length  = len(currArg)
 					
 					if(currArg[length-1] != 'mesh'):
-						print args[1]
+						print args[2]
 						print 'Format de fichier de maillage non supporte.'
 						print 'Le fichier de maillage doit etre de format mesh.'
 						return 1
 					else:
-						meshFile = args[1]
+						meshFile = args[2]
 					
-				if(nbArgs == 3):
-					currArg = args[2]
+				if(nbArgs == 4):
+					currArg = args[3]
 					currArg = currArg.split('.')
 					length  = len(currArg)
 					
 					if(currArg[length-1] == 'sol'):
-						solFile = args[2]
+						solFile = args[3]
 					
 					else:
-						print args[2]
+						print args[3]
 						print 'Format de fichier de soluiton non supporte.'
 						print 'Le fichier de solution doit etre de format sol.'
 						return 1
 					
-				solve(dataFile, meshFile, solFile, linker)
+				solve(nbProcs, dataFile, meshFile, solFile, linker)
 				
 			else:
-				print args[0]
+				print args[1]
 				print "Format de fichier d'enrtee non supporte."
 				print "Format de fichier d'entree doit etre de format data."
 				return 1
+	else:
+		print "\nERREUR : Il manque un ou des arguments en entree\n"
+		Help()
+		return 
 	return 0
 #========================================================================================#
 #                                                                                        #
