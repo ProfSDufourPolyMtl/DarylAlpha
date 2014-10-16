@@ -522,7 +522,6 @@
      &   "|       * Initialisation des conditions directionnelles     |"
       call DirCndInitialize(MD,err)
       
-! 
 ! INITIALISATION DES CONDITIONS DE FluxS
       if(message) write(IOS_STDOUT,'(a)') 
      &   "|       * Initialisation des conditions de debits           |"
@@ -1314,7 +1313,7 @@
       implicit none 
 ! ARGUMENT(S)
       type(MeshData), intent(in)                                :: MD
-      double precision, dimension(:,:), pointer, intent(inout)  :: coord
+      double precision, dimension(:,:), intent(inout)           :: coord
       character(len=*), intent(in)                              :: var
       integer, intent(out)                                      :: err
 
@@ -1326,8 +1325,6 @@
 
 ! VERIFICATION
       if(.not. MD%INITIALIZED)then
-         nullify(coord)
-
          err = FAILURE()
          call WriteErrMessage(err,'getMeshCoord')
          return
@@ -2492,7 +2489,9 @@
          endif
 ! LES NOEUDS GEO ASSEMBLES DE FACON DISCONTINUE
          if(elNbVertDNode > 0)then
-            do k = 1, elNbVertDNode*elNbVert ! parce que on les numerote comme un a la suite de l autre pour un meme element
+            do k = 1, elNbVertDNode*elNbVert 
+! parce que on les numerote comme un a la suite de l autre pour 
+! un meme element
                m = elGeoDNodeOffset + k
                GeoNodeId = (i-1)*elNbVertDNode*elNbVert+k 
                MD%connect(m,i) = GeoNodeId 
@@ -3141,7 +3140,7 @@
       
 
 ! COMPTEUR DU NOMBRE DE CONTRAINTES
-      integer, dimension(MAXDebit)              :: Counter
+      integer, dimension(MAXDEBIT)              :: Counter
       
 ! ALLOCATION
       allocate(MD%QData(MD%nbSurfEL), stat=err)
@@ -3170,7 +3169,7 @@
          ddum      = Debit(tag, 0.0d0, N, flag)
 
 ! VERIFICATION
-         if(flag > MAXDebit)then
+         if(flag > MAXDEBIT)then
             WRITE(IOS_STDOUT,'(A)') 
      &      'DEPASSEMENT DU MAXIMUM DE DebitS!'
             WRITE(IOS_STDOUT,'(A)') 
@@ -4071,7 +4070,7 @@
             MD%nbUnknown  = MD%nbUnknown  + 1
             MD%InbUnknown = MD%InbUnknown + 1
             MD%Inumbr(i)  = MD%nbUnknown
-         enddo
+         e     nddo
       endif  
 
       err = OK()
@@ -4367,7 +4366,6 @@
 
 ! TAGAGE DES NOEUDS SUR LES ARRETES
          if(.not. isEmptyEdgeGraph(MD%EdgeGraph)  .and. tag /= 0)then
-
             EdgeId = getGraphEdgeId(MD%EdgeGraph, vert(1), vert(2), err)
             do k = 1, elNbEdgeNode
                nodeNum = EdgeNodeOffset + (EdgeId-1)*elNbEdgeNode + k
@@ -4413,7 +4411,6 @@
 
 ! TAGAGE DES NOEUDS SUR LES FACES
          if( .not. isEmptyFaceGraph(MD%FaceGraph) .and. tag /= 0)then
-
             FaceId = getGraphFaceId(MD%FaceGraph, vert, err)
 
             do k = 1, elNbFaceNode
@@ -4429,7 +4426,6 @@
      &      tag,MD%FaceTag(:,FaceId), MD%nbFaceTag(FaceID), err
      &      )
          endif
-
       enddo
 
       err = OK()
@@ -4617,8 +4613,8 @@
                enddo
             endif     
 
-
-         elseif(MD%Var(ID)%disc)then  ! DG 
+! POUR GALERKIN DISCONTINU
+         elseif(MD%Var(ID)%disc)then
             c=0
             MD%Var(ID)%nbDOF = 0
 
@@ -4639,7 +4635,6 @@
             if(idum > 0) then
                MD%Var(ID)%nbDOF = MD%Var(ID)%nbDOF + MD%nbEdgeDNode
                c = c + elNbEdge*idum
-
 
             elseif(c < VarNBELDOF) then
                do i = c+1, VarNBELDOF
@@ -5059,7 +5054,7 @@
             write(IOS_VAR,'(i0)') MD%Var(ID)%numbr(i) 
          enddo
       enddo
- 
+
       
 ! LES VARIABLES OPTIONELLES
       idum = MD%nbDOF
@@ -5504,6 +5499,7 @@
       integer                                   :: nbElVert
       integer                                   :: nbElEdge
       logical                                   :: ldum
+      integer                                   :: idum
 
 ! CHERCHE LE TYPE D'INTERPOLANT DE TAU ET F
       InterpTypeF   = getVarInterpType(ED, 'F1', err)
@@ -5524,16 +5520,15 @@
 ! ALLOCATION DES TABLES
       if(ldum)then 
          MD%FT%isP2 = .true.
-            allocate(MD%FT%faceNumP((nbElVert+nbElEdge)*MD%nbElement,4),
-     &            stat=err)
-            allocate(MD%FT%ElNumP((nbElVert+nbElEdge)*MD%nbElement,4),
-     &           stat=err)
+         idum        = (nbElVert+nbElEdge)*MD%nbElement
+         
+         allocate(MD%FT%faceNumP(idum,4), stat=err)
+         allocate(MD%FT%ElNumP(idum,4), stat=err)
 
       else
-         allocate(MD%FT%faceNumP((nbElVert)*MD%nbElement, 4),
-     &            stat=err)
-         allocate(MD%FT%ElNumP((nbElVert)*MD%nbElement,4),
-     &            stat=err)
+         idum = (nbElVert)*MD%nbElement
+         allocate(MD%FT%faceNumP(idum,4), stat=err)
+         allocate(MD%FT%ElNumP(idum,4), stat=err)
       endif
 
       if(err/=0)then

@@ -3169,12 +3169,12 @@
      &      SD%PD, SD%nbQuad3D, i, ElTag, FD%GammaUk, FD%muk(:,i), err
      &      )
                  
-            if(FD%CapForce)then 
-               call Viscosity
-     &         (
-     &         SD%PD, SD%nbQuad3D, i, ElTag, FD%GammaUk, FD%muk(:,i),err
-     &         )
-            endif
+!             if(FD%CapForce)then 
+!                call Viscosity
+!      &         (
+!      &         SD%PD, SD%nbQuad3D, i, ElTag, FD%GammaUk, FD%muk(:,i),err
+!      &         )
+!             endif
       
             if(diff)then
                call DViscosity
