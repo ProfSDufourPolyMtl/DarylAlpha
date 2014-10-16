@@ -22,7 +22,7 @@ MPI = 0
 
 # La librairie metis/parmetis (incluse/gnu)
 # http://glaros.dtc.umn.edu/gkhome/views/metis
-METIS = 1
+METIS = 0
 
 ## NOTE :
 # Si vous avez une version restreinte du code ces options doivent demeurer inchangees. 

@@ -63,8 +63,8 @@ def CompareProblemSolution(problem, res):
 def DarylTestMain():
 
 	#os.remove('compare.res')
-	NSProblem     = ['poisplan', 'poisplan_debit']
-	NSEquation    = ['problem' , 'problem']
+	NSProblem     = ['poisplan', 'poisplan_debit', 'poisVisco', 'poisViscoDG', 'poisViscoUnstd']
+	NSEquation    = ['problem' , 'problem'       , 'problem'  , 'problem'    , 'problem'       ]
 	
 	HTProblem     = ['heat'   , 'heatUnstdDiff', 'heatConvect', 'boussNatConv']
 	HTEquation    = ['problem', 'problem'      , 'problem'    , 'problem'     ]

@@ -1314,7 +1314,7 @@
       implicit none 
 ! ARGUMENT(S)
       type(MeshData), intent(in)                                :: MD
-      double precision, dimension(:,:), pointer, intent(inout)  :: coord
+      double precision, dimension(:,:), intent(inout)           :: coord
       character(len=*), intent(in)                              :: var
       integer, intent(out)                                      :: err
 
@@ -1326,8 +1326,6 @@
 
 ! VERIFICATION
       if(.not. MD%INITIALIZED)then
-         nullify(coord)
-
          err = FAILURE()
          call WriteErrMessage(err,'getMeshCoord')
          return
@@ -5507,19 +5505,16 @@
 
 ! CHERCHE LE TYPE D'INTERPOLANT DE TAU ET F
       InterpTypeF   = getVarInterpType(ED, 'F1', err)
-
-! A VOIR #$@#$@#%$@#%#$%@$#%#$%@#$
-!       InterpTypeTau = getVarInterpType(ED, 'T11', err)
+      InterpTypeTau = getVarInterpType(ED, 'T11', err)
 
 ! CHERCHE LES INFORMATIONS SUR L'ELEMENT DE REFERENCE
       nbElVert = getElNbVert(ED,err)
       nbElEdge = getElNbEdge(ED,err)
 
       ldum = .false.
-      ! A VOIR #$@#$@#%$@#%#$%@$#%#$%@#$
-!       if(InterpTypeF=='P2LAGRDG' .OR. InterpTypeTau=='P2LAGRDG') 
-!      &   ldum = .true.
-      if(InterpTypeF=='P2LAGRDG') ldum = .true.
+      if(InterpTypeF=='P2LAGRDG' .OR. InterpTypeTau=='P2LAGRDG') 
+     &   ldum = .true.
+!       if(InterpTypeF=='P2LAGRDG') ldum = .true.
 
 ! ALLOCATION DES TABLES
       if(ldum)then 
@@ -5636,8 +5631,7 @@
       elNbFace     = getElNbFace(ED, err)
 
       InterpTypeF   = getVarInterpType(ED, 'F1', err)
-!       InterpTypeTau = getVarInterpType(ED, 'T11', err)
-
+      InterpTypeTau = getVarInterpType(ED, 'T11', err)
 ! CALCUL DU OFFSET AU SEIN DE LA CONNECTIVITE POUR UN ELEMENT
 ! ATTENTION : -POUR LA RENUMEROTATION, ON DOIT AJOUTER 1 PUISQUE ON L 
 !              ADDITIONNE AU RESULTAT DE elFaceGraph
@@ -5647,11 +5641,11 @@
 !              COMPOSANTE DE TAU (TAU33) POUR CREER LA TABLE DE 
 !              CORRESPONDANCE. DE TOUTE MANIERE, LES COMPOSANTES ONT LE 
 !              MEME NOMBRE DE DDL
-!       if(InterpTypeF>=InterpTypeTau)then
-!          elOffSet = getVarElNbNode(MD%ED,'',err) + 1
-!       else
+      if(InterpTypeF>=InterpTypeTau)then
+         elOffSet = getVarElNbNode(MD%ED,'',err) + 1
+      else
          elOffSet = getVarElNbNode(MD%ED,'',err) + 1 
-!       endif
+      endif
 ! ET S'ASSURER QUE P2 PEUT ETRE BIEN CALCULE QUI A ASSEZ DE NOEUDS (SOMMET ET ARRETE)
 ! IL FAUT CHOISIR LE OFFSET DE SORTE QU'IL COMMENCE AU PLUS RICHE
 ! APRES DANS LA FONCTION GETFLUXTABLE, ON AJUSTE LE OFFSET POUR L'AUTRE
