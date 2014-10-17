@@ -1197,7 +1197,6 @@
 
 ! VERIFICATION DE L'ETAT DE CONVERGENCE
          if(SOC == CONVERGENCE)then
-            call computeError(NLS%MP, NLS%SOL(1)%DP, err)
             err = CONVERGENCE
             return
          elseif(SOC /= GOON) then
