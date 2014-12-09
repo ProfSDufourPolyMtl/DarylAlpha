@@ -55,6 +55,33 @@
 !======================================================================!
 !                                                                      !
 !======================================================================!
+      subroutine InvBkMat(vertex, InvBk, err)
+      implicit none 
+! ARGUMENT(S)
+      double precision, dimension(:,:), intent(in)    :: vertex
+      double precision, dimension(:,:), intent(out)   :: InvBk
+      integer, intent(out)                            :: err 
+
+
+! VARIABLE(S)
+      double precision                          :: invJac
+      double precision, dimension(3,3)          :: DT
+
+! CALCUL DE LA MATRICE DE CHANGEMENT DE BASE
+! COEFFICIENTS DE LA DERIVEE  DE LA TRANSFORMATION 
+!       DT(:,1) = vertex(:,2) - vertex(:,1)
+!       DT(:,2) = vertex(:,3) - vertex(:,1)
+!       DT(:,3) = vertex(:,4) - vertex(:,1)
+      InvBk(1,:) = vertex(:,2) - vertex(:,1)
+      InvBk(2,:) = vertex(:,3) - vertex(:,1)
+      InvBk(3,:) = vertex(:,4) - vertex(:,1)
+
+      err = OK()
+      return
+      end subroutine InvBkMat
+!======================================================================!
+!                                                                      !
+!======================================================================!
       double precision function jacobian(vertex, err)
       implicit none
 ! ARGUMENT(S)

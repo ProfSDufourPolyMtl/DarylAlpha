@@ -167,11 +167,18 @@
       integer, dimension(:), pointer            :: Dnumbr       =>NULL()
             
       double precision, dimension(:,:), pointer :: DirCndCoord  =>NULL()
-      double precision, dimension(:,:), pointer :: DirCndNormal =>NULL()
       integer, dimension(:), pointer            :: DirCndTag    =>NULL()
       integer, dimension(:), pointer            :: DirCndNodeNb =>NULL()
 
       logical                                   :: isDirCnd     =.false.
+      
+! MULTIPLICATEURS DE LAGRANGE POUR LES CONDITIONS DE FRICTIONS
+      integer                                   :: FNbData      = 0
+            
+      integer, dimension(:), pointer            :: FrictionData =>NULL()
+      integer, dimension(:), pointer            :: FrictionDOF  =>NULL()
+      
+      logical                                   :: isFriction   =.false.
 
 ! VARIABLES OPTIONELLES DU SYSTEME
       character(len=32), dimension(:), pointer  :: OptName      =>NULL()
@@ -522,15 +529,20 @@
      &   "|       * Initialisation des conditions directionnelles     |"
       call DirCndInitialize(MD,err)
       
-! INITIALISATION DES CONDITIONS DE FluxS
+! INITIALISATION DES CONDITIONS DE DEBIT
       if(message) write(IOS_STDOUT,'(a)') 
      &   "|       * Initialisation des conditions de debits           |"
       call DebitInitialize(MD, err)
       
-! INITIALISATION DES CONDITIONS DE FluxS
+! INITIALISATION DES CONDITIONS DE COURRANT
       if(message) write(IOS_STDOUT,'(a)') 
      &   "|       * Initialisation des conditions de courants         |"
       call CurrentInitialize(MD, err)
+      
+! INITIALISATION DES CONDITIONS DE FRICTION
+      if(message) write(IOS_STDOUT,'(a)') 
+     &   "|       * Initialisation des conditions de friction         |"
+      call FrictionInitialize(MD,err)
 
 ! CONSTRUCTION DES TABLES NUMER
       if(message) write(IOS_STDOUT,'(a)') 
@@ -743,11 +755,6 @@
          deallocate(MD%DirCndCoord)
          nullify(MD%DirCndCoord)
       endif
-      
-      if(associated(MD%DirCndNormal)) then 
-         deallocate(MD%DirCndNormal)
-         nullify(MD%DirCndNormal)
-      endif
 
       if(associated(MD%DirCndTag)) then 
          deallocate(MD%DirCndTag)
@@ -757,6 +764,16 @@
       if(associated(MD%DirCndNodeNb)) then 
          deallocate(MD%DirCndNodeNb)
          nullify(MD%DirCndNodeNb)
+      endif
+      
+      if(associated(MD%FrictionData)) then 
+         deallocate(MD%FrictionData)
+         nullify(MD%FrictionData)
+      endif
+      
+      if(associated(MD%FrictionDOF)) then 
+         deallocate(MD%FrictionDOF)
+         nullify(MD%FrictionDOF)
       endif
       
       if(associated(MD%OptName)) then 
@@ -831,6 +848,53 @@
       err = OK()
       return
       end subroutine getMeshElNumbr
+!======================================================================!
+!                                                                      !
+!======================================================================!
+      subroutine getMeshVarElNumbr(MD, e, var, elNumbr, err)
+      implicit none 
+! ARGUMENT(S)     
+      type(MeshData), intent(in)                :: MD
+      integer, intent(in)                       :: e
+      character(len=*), intent(in)              :: var
+      integer, dimension(:), intent(inout)      :: elNumbr
+      integer, intent(out)                      :: err
+
+! VARIABLE(S)
+      integer                                   :: VarNBELDOF
+      integer, dimension(:), pointer            :: VarELDOFIND  =>NULL()
+
+! VARIABLE(S)
+      integer                                   :: i            = 0
+      integer                                   :: j            = 0
+      integer                                   :: m            = 0 
+      integer                                   :: ID           = 0
+
+!VERIFICATION
+      if(.not. MD%INITIALIZED)then
+         elNumbr = 0
+
+         err = FAILURE()
+         call WriteErrMessage(err, 'getMeshElNumbr')
+         return 
+      endif
+
+! CORPS DE LA FONCTION 
+      ID         = getVarID(trim(var),err)
+      VarNBELDOF = getVarNBELDOF(MD%ED,trim(var),err)    
+      call getVarELDOFIND(MD%ED,trim(var), VarELDOFIND,err)
+      
+      do i = 1, VarNBELDOF
+         j = VarELDOFIND(i)
+         m = MD%connect(j,e) + MD%Var(ID)%Offset(i)
+         elNumbr(i) = MD%Var(ID)%numbr(m)
+      enddo
+
+      nullify(VarELDOFIND)
+
+      err = OK()
+      return
+      end subroutine getMeshVarElNumbr
 !======================================================================!
 !                                                                      !
 !======================================================================!
@@ -1015,6 +1079,12 @@
       enddo
 
 ! GENERALEMENT CA DONNE UNE CHANCE AUX SOLVEURS ITERATIFS.
+      if(MD%isDirCnd) then
+         do i = 1, MD%DNbDOF
+            SOL(MD%Dnumbr(i)) = 1.0d-6
+         enddo
+      endif
+      
       if(MD%isDebit) then
          do i = 1, MD%QNbDOF
             SOL(MD%Qnumbr(i)) = 1.0d-6
@@ -1430,7 +1500,7 @@
          
       case('I')
          varNumbr  => MD%Inumbr
-
+         
       case default               
          ID = getVarID(var,err)
          if(err == 0) varNumbr => MD%Var(ID)%numbr         
@@ -1474,7 +1544,7 @@
          
       case('I')
          getMeshVarNbDOF = MD%INbDOF   
-
+         
       case default
          ID = getVarID(var, err)
          if(err == 0) getMeshVarNbDOF = MD%Var(ID)%nbDOF
@@ -1520,7 +1590,7 @@
          
       case('I')
          getMeshVarNbUnknown = MD%InbUnknown 
-
+         
       case default
          ID = getVarID(var, err)
          if(err == 0) getMeshVarNbUnknown = MD%Var(ID)%nbUnknown
@@ -1985,9 +2055,7 @@
      &               + MD%QnbUnknown + MD%InbUnknown
          LBND = LBND + MD%DnbUnknown 
      &               + MD%QnbUnknown + 1
-         
-         err = OK()
-      
+     
       case default      
          ID  = getVarID(var,err)
          if(err == 0)then            
@@ -3883,7 +3951,7 @@
             return 
          endif
          MD%Inumbr = 0
-      endif    
+      endif 
 
       err = OK()
       return
@@ -3933,7 +4001,8 @@
          enddo 
          MD%nbDOF =  MD%nbDOF
       endif
-      MD%nbDOF = MD%nbDOF + MD%DnbDOF + MD%QNbDOF + MD%INbDOF            
+      MD%nbDOF = MD%nbDOF + MD%DnbDOF + MD%QNbDOF 
+     &         + MD%INbDOF            
       currDOF  = MD%nbDOF
 
 ! INITIALISATION ET RECHERCHE DES DDL CONNUS
@@ -4060,7 +4129,7 @@
          enddo
       endif  
       
-! MULTIPLICATEURS DE LAGRANGE (CONDITIONS DE Debit)
+! MULTIPLICATEURS DE LAGRANGE (CONDITIONS DE DEBIT)
 ! RAPPEL : PAR CONSTRUCTION, IL N'Y A PAS DE DDLS CONNUS POUR CETTE 
 !          VARIABLES
       MD%InbUnknown = 0
@@ -4070,7 +4139,7 @@
             MD%nbUnknown  = MD%nbUnknown  + 1
             MD%InbUnknown = MD%InbUnknown + 1
             MD%Inumbr(i)  = MD%nbUnknown
-         e     nddo
+         enddo
       endif  
 
       err = OK()
@@ -5267,8 +5336,6 @@
 
       logical, dimension(:), pointer            :: unused   =>NULL()
       double precision, dimension(3)            :: x
-      double precision, dimension(3)            :: u
-      double precision, dimension(3)            :: v
       double precision, dimension(3)            :: NN
       integer                                   :: maxTag
       integer                                   :: maxFlag
@@ -5288,7 +5355,6 @@
       idum = MD%nbSurfEL*UnbElNode
       allocate(unused(MD%nbNode), stat=err)
       if(err==0) allocate(MD%DirCndCoord(3,idum), stat=err)
-      if(err==0) allocate(MD%DirCndNormal(3,idum), stat=err)
       if(err==0) allocate(MD%DirCndTag(idum), stat=err)
       if(err==0) allocate(MD%DirCndNodeNb(idum), stat=err)
       if(err /= 0)then 
@@ -5304,33 +5370,11 @@
          el        = MD%SurfElTag(4,i)
          tag       = MD%SurfElTag(5,i)
          
-! EVALUATION DE LA NORMALE EXTERIEURE
-         u  = MD%coord(:,vert(2))-MD%coord(:,vert(1))
-         v  = MD%coord(:,vert(3))-MD%coord(:,vert(1))
-         NN = CrossProduct(u,v)
-         NN = NN/DSQRT(NN(1)*NN(1) + NN(2)*NN(2) + NN(3)*NN(3))
-
-! BARYCENTRE DE L'ELEMENT
-         u = MD%coord(1:3,MD%connect(1,el))
-     &     + MD%coord(1:3,MD%connect(2,el))
-     &     + MD%coord(1:3,MD%connect(3,el))
-     &     + MD%coord(1:3,MD%connect(4,el))
-         u = 0.25d0*u
-         
 ! BARYCENTRE DE LA FACE
          x = MD%coord(:,vert(1))
      &     + MD%coord(:,vert(2))
      &     + MD%coord(:,vert(3))
          x = x/3.0d0
-         
-! VECTEUR EN DIRECTION EXTERIEUR
-         v = x - u
-         
-! VERIFICATION ET CORRECTION DE LA DIRECTION DE LA NORMALE
-         ddum = 1.0d0
-         ddum = sign(1.0d0,NN(1)*v(1)+NN(2)*v(2)+NN(3)*v(3))
-         NN   = ddum*NN
-         v    = NN
 
 ! CONDITION DIRECTIONNELLE         
          ddum = DirectionalCondition(tag, x, 0.0d0, NN, flag)
@@ -5345,7 +5389,7 @@
                   maxFlag = 0
                   do n = 1, MD%nbNodeTag(k)
                      tag = MD%nodeTag(n,k)
-                     ddum = DirectionalCondition(tag,x,0.0d0,v,flag)
+                     ddum = DirectionalCondition(tag,x,0.0d0,NN,flag)
                      if(flag > maxFlag)then 
                         maxTag  = tag
                         maxFlag = flag
@@ -5358,7 +5402,6 @@
                      MD%DirCndCoord(1:3,MD%DNbDOF)  = x
                      MD%DirCndTag(MD%DNbDOF)        = maxTag
                      MD%DirCndNodeNb(MD%DNbDOF)     = k
-                     MD%DirCndNormal(1:3,MD%DNbDOF) = NN 
                   endif
                endif
             enddo
@@ -5400,30 +5443,6 @@
       err = OK()
       return
       end subroutine getMeshDirCndCoord  
-!======================================================================!
-!                                                                      !
-!======================================================================!
-      subroutine getMeshDirCndNormal(MD, DirCndNormal, err)
-      implicit none 
-! ARGUMENTS
-      type(MeshData), intent(in)                         :: MD
-      double precision,dimension(:,:),pointer,intent(out):: DirCndNormal
-      integer, intent(out)                               :: err 
-      
-!VERIFICATION
-      if(.not. MD%INITIALIZED)then
-         nullify(DirCndNormal)
-         err = FAILURE()
-         call WriteErrMessage(err, 'getMeshDirCndNormal')
-         return 
-      endif
-
-! PASSAGE DU TABLEAU PAR REFERENCE
-      DirCndNormal => MD%DirCndNormal
-
-      err = OK()
-      return
-      end subroutine getMeshDirCndNormal 
 !======================================================================!
 !                                                                      !
 !======================================================================!
@@ -5483,6 +5502,172 @@
       isDirCnd = MD%isDirCnd
       return
       end function isDirCnd
+!======================================================================!
+!                                                                      !
+!======================================================================!
+      subroutine FrictionInitialize(MD,err)
+      implicit none 
+! ARGUMENT
+      type(MeshData), intent(inout)             :: MD
+      integer, intent(out)                      :: err
+
+! VARIABLES
+      integer                                   :: i
+      integer                                   :: j
+      integer                                   :: k
+      integer                                   :: n
+      integer                                   :: idum
+      integer                                   :: counter
+      double precision                          :: ddum
+
+      integer, dimension(3)                     :: vert
+      integer                                   :: tag
+      integer                                   :: flag
+      integer                                   :: el
+
+      integer, dimension(:), pointer            :: UELDOFIND=>NULL()
+      integer                                   :: UnbElNode
+
+      double precision, dimension(3)            :: x
+      double precision, dimension(3)            :: u
+      double precision, dimension(3)            :: v
+      double precision, dimension(3,3)          :: base
+      double precision, dimension(3)            :: c
+      logical                                   :: IsTag
+      
+
+! INITIALISATION
+      MD%FNbData    = 0
+      MD%isFriction = .false.
+
+      UnbElNode = getVarNBELDOF(MD%ED, 'U1', err)
+      call getVarELDOFIND(MD%ED,'U1',UELDOFIND,err)
+
+      flag = 0
+      
+! ALLOCATIONS    
+! SUREVALUATION DU NOMBRE DE CONDITIONS
+      idum = MD%nbSurfEL*UnbElNode
+      allocate(MD%FrictionData(idum), stat=err)
+      if(err==0) allocate(MD%FrictionDOF(idum), stat=err)
+      if(err /= 0)then 
+         err = MEMORY_ERR()
+         call WriteErrMessage(err,  'FrictionInitialize')
+         return
+      endif
+
+! CALCUL DU NOMBRE DE CONDITIONS DE FRICTION
+      do i = 1 , MD%nbSurfEL
+         vert(1:3) = MD%SurfElTag(1:3,i)
+         el        = MD%SurfElTag(4,i)
+         tag       = MD%SurfElTag(5,i)
+         
+! BARYCENTRE DE LA FACE
+         x = MD%coord(:,vert(1))
+     &     + MD%coord(:,vert(2))
+     &     + MD%coord(:,vert(3))
+         x = x/3.0d0
+
+! CONDITION DE FRICTION         
+         call FrictionCondition(tag,x,0.0d0,base,c(1),c(2),c(3),flag)
+         
+         if(flag > 0)then
+            do j = 1, UnbElNode 
+               k = MD%connect(UELDOFIND(j),el)
+               x = MD%coord(:,k)
+               
+               IsTag = .false.
+               n     = 0
+               
+               do while(n < MD%nbNodeTag(k) .and. (.not. IsTag))
+                  n      = n + 1
+                  IsTag = (tag == MD%nodeTag(n,k))
+               enddo
+
+               if(IsTag)then
+                  MD%FNbData                  = MD%FNbData + 1
+                  MD%FrictionData(MD%FNbData) = i
+                  MD%FrictionDOF(MD%FNbData)  = j
+               endif
+            enddo
+         endif
+      enddo
+      MD%isFriction = (MD%FNbData > 0) 
+
+      err = OK()
+      return
+      end subroutine FrictionInitialize
+!======================================================================!
+!                                                                      !
+!======================================================================!
+      subroutine getMeshFrictionData(MD, FrictionData, err)
+      implicit none 
+! ARGUMENTS
+      type(MeshData), intent(in)                   :: MD
+      integer, dimension(:), pointer, intent(out)  :: FrictionData
+      integer, intent(out)                         :: err 
+      
+!VERIFICATION
+      if(.not. MD%INITIALIZED)then
+         nullify(FrictionData)
+         err = FAILURE()
+         call WriteErrMessage(err, 'getMeshFrictionData')
+         return 
+      endif
+
+! PASSAGE DU TABLEAU PAR REFERENCE
+      FrictionData => MD%FrictionData
+
+      err = OK()
+      return
+      end subroutine getMeshFrictionData  
+!======================================================================!
+!                                                                      !
+!======================================================================!
+      subroutine getMeshFrictionDOF(MD, FrictionDOF, err)
+      implicit none 
+! ARGUMENTS
+      type(MeshData), intent(in)                :: MD
+      integer,dimension(:),pointer,intent(out)  :: FrictionDOF
+      integer, intent(out)                      :: err 
+      
+!VERIFICATION
+      if(.not. MD%INITIALIZED)then
+         nullify(FrictionDOF)
+         err = FAILURE()
+         call WriteErrMessage(err, 'getMeshFrictionTag')
+         return 
+      endif
+
+! PASSAGE DU TABLEAU PAR REFERENCE
+      FrictionDOF => MD%FrictionDOF
+
+      err = OK()
+      return
+      end subroutine getMeshFrictionDOF 
+!======================================================================!
+!                                                                      !
+!======================================================================!
+      integer function getMeshFrictionNbData(MD, err)
+      implicit none 
+! ARGUMENTS
+      type(MeshData), intent(in)                :: MD
+      integer, intent(out)                      :: err       
+      
+      getMeshFrictionNbData = MD%FNbData
+      return 
+      end function getMeshFrictionNbData
+!======================================================================!
+!                                                                      !
+!======================================================================!
+      logical function isFriction(MD)
+      implicit none 
+! ARGUMENT
+      type(MeshData), intent(in)                :: MD
+
+      isFriction = MD%isFriction
+      return
+      end function isFriction
 !======================================================================!
 !                                                                      !
 !======================================================================! 
