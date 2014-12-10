@@ -46,25 +46,35 @@
       private
 ! FORMAT D'EMMAGASINAGE
          character(len=8)                        :: storage     = ''
+         
 ! NOMBRE DE COEFFICIENTS NON NULS (STATIQUE)
          integer                                 :: nnz         = 0
+         
 ! NOMBRE DE COEFFICIENTS NON NULS (DYNAMIQUE)
          integer                                 :: dynNnz      = 0
+         
 ! DIMENSIONS DE LA MATRICE
          integer                                 :: rowDim      = 0
          integer                                 :: colDim      = 0
+         
 ! LISTE DES COEFFICIENTS 
          double precision, dimension(:), pointer :: Val        => NULL()
+         
 ! LISTE DES INDICES LIGNES
          integer, dimension(:), pointer          :: rowInd     => NULL()
+         
 ! LISTE DES INDICES COLONNES
          integer, dimension(:), pointer          :: colInd     => NULL()
+         
 ! POINTEUR SUR LE DEBUT DES COLONNES
          integer, dimension(:), pointer          :: colPtr     => NULL()
+         
 ! POINTEUR SUR LE DEBUT DES LIGNES
          integer, dimension(:), pointer          :: rowPtr     => NULL()
+         
 ! LES MATRICES DYNAMIQUES
          type(prtTbl), dimension(:), pointer     :: dynMat     => NULL()
+         
 ! LES MATRICES COMPATIBLES AVEC LES LIB HSL
 #ifdef HSL_
          type(ZD11_type), pointer                :: ZD11Mat    => NULL()
@@ -138,6 +148,7 @@
          else
             err = MEMORY_ERR() ! Memoire insuffisante
             call WriteErrMessage(err, 'newMat')
+            return
          endif
 
       case('DCRS')
@@ -154,16 +165,17 @@
                nullify(M%dynMat(i)%first)
             enddo 
             M%storage  = storage
-            M%nnz   = nnz
+            M%nnz      = nnz
             M%rowDim   = colDim
             M%colDim   = rowDim
-            M%dynNnz  = 0
+            M%dynNnz   = 0
 
             err = OK()
 
          else
             err = MEMORY_ERR() ! Memoire insuffisante
             call WriteErrMessage(err, 'newMat')
+            return
          endif
 
       case('CCS')
@@ -175,16 +187,17 @@
          if(err == 0)then 
 ! INITIALISATION 
             M%storage  = storage
-            M%nnz   = nnz
+            M%nnz      = nnz
             M%rowDim   = rowDim
             M%colDim   = colDim
-            M%dynNnz  = 0
+            M%dynNnz   = 0
 
             err = OK()
 
          else
             err = MEMORY_ERR() ! Memoire insuffisante
             call WriteErrMessage(err, 'newMat')
+            return
          endif
 
       case('CRS')
@@ -206,6 +219,7 @@
          else
             err = MEMORY_ERR() ! Memoire insuffisante
             call WriteErrMessage(err, 'newMat')
+            return
          endif
 #ifdef HSL_
       case('ZD11')
@@ -233,11 +247,13 @@
          else
             err = MEMORY_ERR() ! Memoire insuffisante
             call WriteErrMessage(err, 'newMat')
+            return
          endif
 #endif
       case default
          err = INVALID_ARG_ERR() ! Format indetermine
          call WriteErrMessage(err, 'newMat')
+         return
       end select
 
       return
@@ -297,6 +313,7 @@
       case default
          err = INVALID_ARG_ERR()
          call WriteErrMessage(err, 'addMat')
+         return
       end select
 
       return

@@ -140,7 +140,7 @@
       double precision, dimension(:), intent(inout)   :: G
       
       G(1:TSD%nbEqns) = TSD%y0
-      
+!       call DCOPY(TSD%nbEqns, TSD%y0, 1, G, 1)
       end subroutine
 !======================================================================!
 !                                                                      !

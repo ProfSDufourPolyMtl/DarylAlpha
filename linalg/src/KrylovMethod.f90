@@ -431,7 +431,7 @@
       k      = 0
 
 
-! TOTERANCE DYNAMIQUE
+! TOLERANCE DYNAMIQUE
       RTOL    = MIN(IMD%MAXTOL, SQRT(STOPTOL))
       STOPTOL = RTOL*STOPTOL
       STOPTOL = STOPTOL + IMD%ATOL
@@ -763,7 +763,7 @@
       eta   = 0.0d0
       k     = 0
 
-! TOTERANCE DYNAMIQUE
+! TOLERANCE DYNAMIQUE
       RTOL    = MIN(IMD%MAXTOL, SQRT(STOPTOL))
       STOPTOL = RTOL*STOPTOL
       STOPTOL = STOPTOL + IMD%ATOL
@@ -1031,7 +1031,7 @@
 
       nrm2r = DNRM2(ARowDim, uprrhvqt(:,3), 1)
 
-! TOTERANCE DYNAMIQUE
+! TOLERANCE DYNAMIQUE
       RTOL    = MIN(IMD%MAXTOL, SQRT(STOPTOL))
       STOPTOL = RTOL*STOPTOL
       STOPTOL = STOPTOL + IMD%ATOL
@@ -1257,7 +1257,7 @@
 
       nrm2r = DNRM2(ARowDim, rrhpphv(:,1), 1)
 
-! TOTERANCE DYNAMIQUE
+! TOLERANCE DYNAMIQUE
       RTOL    = MIN(IMD%MAXTOL, SQRT(STOPTOL))
       STOPTOL = RTOL*STOPTOL
       STOPTOL = STOPTOL + IMD%ATOL
@@ -1473,7 +1473,7 @@
 ! rho1 = <r,r>
       rho0  = DDOT(ARowDim, rpw(:,1), 1, rpw(:,1), 1)
 
-! TOTERANCE DYNAMIQUE
+! TOLERANCE DYNAMIQUE
       STOPTOL = SQRT(rho0)
       RTOL    = MIN(IMD%MAXTOL, SQRT(STOPTOL))
       STOPTOL = RTOL*STOPTOL
@@ -1656,7 +1656,7 @@
 ! dx  = 0;
       call DZEROS(ARowDim, vwdx(:,5))
       
-! TOTERANCE DYNAMIQUE
+! TOLERANCE DYNAMIQUE
       STOPTOL = nrm2
       RTOL    = MIN(IMD%MAXTOL, SQRT(STOPTOL))
       STOPTOL = RTOL*STOPTOL
@@ -1838,7 +1838,7 @@
 ! dx = 0.0d0
       call DZEROS(ARowDim, rspqdx(:,5))
       
-! TOTERANCE DYNAMIQUE
+! TOLERANCE DYNAMIQUE
       STOPTOL = SQRT(rho1)
       RTOL    = MIN(IMD%MAXTOL, SQRT(STOPTOL))
       STOPTOL = RTOL*STOPTOL
@@ -2041,7 +2041,7 @@
       phih = beta
       rhoh = alpha
       
-! TOTERANCE DYNAMIQUE
+! TOLERANCE DYNAMIQUE
       STOPTOL = alpha
       RTOL    = MIN(IMD%MAXTOL, SQRT(STOPTOL))
       STOPTOL = RTOL*STOPTOL
@@ -2287,7 +2287,7 @@
 
       nrm2r = DNRM2(ARowDim, rrhpvst(:,1), 1)
 
-! TOTERANCE DYNAMIQUE
+! TOLERANCE DYNAMIQUE
       RTOL    = MIN(IMD%MAXTOL, SQRT(STOPTOL))
       STOPTOL = RTOL*STOPTOL
       STOPTOL = STOPTOL + IMD%ATOL
@@ -2541,7 +2541,7 @@
 
       nrm2r = DNRM2(ARowDim, rstuvwdx(:,3), 1)
 
-! TOTERANCE DYNAMIQUE
+! TOLERANCE DYNAMIQUE
       RTOL    = MIN(IMD%MAXTOL, SQRT(STOPTOL))
       STOPTOL = RTOL*STOPTOL
       STOPTOL = STOPTOL + IMD%ATOL
@@ -2896,7 +2896,7 @@
       sigma0 = 0.0d0
       sigma1 = 0.0d0
       
-! TOTERANCE DYNAMIQUE
+! TOLERANCE DYNAMIQUE
       STOPTOL = eta
       RTOL    = MIN(IMD%MAXTOL, SQRT(STOPTOL))
       STOPTOL = RTOL*STOPTOL
@@ -3096,7 +3096,7 @@
          call PrecondVect('N', IMD%LP, rtmp(:,1))
       endif 
 
-! TOTERANCE DYNAMIQUE
+! TOLERANCE DYNAMIQUE
       STOPTOL = DNRM2(ARowDim, rtmp(:,1), 1)
       RTOL    = MIN(IMD%MAXTOL, SQRT(STOPTOL))
       STOPTOL = RTOL*STOPTOL
@@ -3441,7 +3441,7 @@
          call PrecondVect('N', IMD%LP, rArdx(:,1))
       endif 
 
-! TOTERANCE DYNAMIQUE
+! TOLERANCE DYNAMIQUE
       STOPTOL = DNRM2(ARowDim, rArdx(:,1), 1)
       RTOL    = MIN(IMD%MAXTOL, SQRT(STOPTOL))
       STOPTOL = RTOL*STOPTOL
@@ -3840,7 +3840,7 @@
 ! dx = 0.0d0
       call DZEROS(ARowDim, rspqdx(:,5))
       
-! TOTERANCE DYNAMIQUE
+! TOLERANCE DYNAMIQUE
       STOPTOL = 1.0d-6
       nrm2r = SQRT(rho1) + STOPTOL
       k = 0

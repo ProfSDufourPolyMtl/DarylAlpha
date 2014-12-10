@@ -137,14 +137,15 @@
      &   RW, ED, PhiU, nbPhiU, Gravityk, FDrhok, Adim(6), nbQuad, 
      &   Weight, jac, buildmat, diff, elMat, elRHS, err
      &   )
+     
 ! APPROXIMATION DE BOUSSINESQ
          if(Boussinesq)then
-                call FDBoussinesq
-     &     (
-     &     RW, ED, PhiU, nbPhiU, PhiT, nbPhiT, Gravityk, Tk, BRefTemp, 
-     &     FDrhok, FDalphak, Adim(29), nbQuad, Weight, jac, buildmat, 
-     &     diff, elMat, elRHS, err
-     &     )
+            call FDBoussinesq
+     &      (
+     &      RW, ED, PhiU, nbPhiU, PhiT, nbPhiT, Gravityk, Tk, BRefTemp, 
+     &      FDrhok, FDalphak, Adim(29), nbQuad, Weight, jac, buildmat, 
+     &      diff, elMat, elRHS, err
+     &      )
          endif  
       endif
       
