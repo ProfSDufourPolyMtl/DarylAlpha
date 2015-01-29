@@ -318,7 +318,15 @@
 !                
 !     ATTENTION : AUCUNE GESTION DU TYPE INV_ALPHA = 0, BETA = 0 ET 
 !                 GAMMA = 0 SIMULTANEMENT N'EST FAITE. ILS VOUS 
-!                 INCOMBENT DE SAVOIR CE QUE VOUS FAITES.
+!                 INCOMBENT DE SAVOIR CE QUE VOUS FAITES. VOUS DEVEZ AUSSI 
+!                 VEILLEZ À CE QUE CES COEFFICIENTS RESPECTENT VOTRE
+!                 ADIMENSIONALISATION. AFIN QUE CETTE DERNIERE SOIT 
+!                 COHERENTE, VOUS DEVEZ CONSIDERER QUE 
+!                 
+!                 C1 2 MU GAMMA(U) + COEFF RHO U = 0, 
+!                 OU C1 EST LE COEFICIENT ADIMENSIONNEL DU TERME DE
+!                 DIFFUSION DANS NAVIER-STOKES. CE DERNIER EST 
+!                 AUTOMATIQUEMENT UTILISE DANS LE CODE. 
 !  
 !  FLAG              = 0 PAS DE FRICTION
 !  FLAG              = 1 FRICTION
@@ -331,9 +339,7 @@
       beta      = 0.0d0
       gamma     = 0.0d0
       
-      base(1:3,1)  = (/1.0d0, 0.0d0, 0.0d0/)
-      base(1:3,1)  = (/0.0d0, 1.0d0, 0.0d0/)
-      base(1:3,1)  = (/0.0d0, 0.0d0, 1.0d0/)
+      base      = 0.0d0
       
       return
       end subroutine FrictionCondition      

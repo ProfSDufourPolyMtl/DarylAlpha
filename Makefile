@@ -6,7 +6,7 @@ include rules.mk
 default: rules pstprc daryl
 	
 daryl: 
-	(cd global/src; make clean; make)
+	(cd graph/src; make clean; make)
 	(cd linalg/src; make clean; make)
 	(cd graph/src; make clean; make)
 	(cd pblms/default; make clean; make)
@@ -16,6 +16,24 @@ ifeq ($(HSL),1)
 endif
 	(cd eqns/MultiPhysics/src; make clean; make)
 	(cd nonlin/src; make clean; make)
+	
+dist:
+	(rm -r distrib)
+	(mkdir distrib; cp -r bin distrib/; cp -r lib distrib/;  cp -r doc distrib/; cp -r main distrib/)
+	(mkdir distrib; cp -r Makefile distrib/; cp -r make.inc distrib/;  cp -r rules.mk distrib/; cp -r rules.py distrib/; cp -r rules.inc distrib/)
+	(mkdir distrib/global; cp -r global/lib distrib/global/; cp -r global/include distrib/global/)
+	(mkdir distrib/linalg; cp -r linalg/lib distrib/linalg/; cp -r linalg/include distrib/linalg/)
+	(mkdir distrib/graph; cp -r graph/lib distrib/graph/; cp -r graph/include distrib/graph/)
+	(mkdir distrib/pblms; cp -r pblms/include distrib/pblms/; cp -r pblms/default distrib/pblms/)
+	(mkdir distrib/kernel; cp -r kernel/lib distrib/kernel/; cp -r kernel/include distrib/kernel/; cp -r kernel/data distrib/kernel/)
+ifeq ($(HSL),1)
+	(mkdir distrib/tools; cp -r tools/lib distrib/tools/; cp -r tools/include distrib/tools/)
+endif
+	(mkdir distrib/eqns)
+	(mkdir distrib/eqns/MultiPhysics; cp -r eqns/MultiPhysics/lib distrib/eqns/MultiPhysics/; cp -r eqns/MultiPhysics/include distrib/eqns/MultiPhysics/)
+	(mkdir distrib/eqns/MultiPhysics/src; cp eqns/MultiPhysics/src/DarylUI.py distrib/eqns/MultiPhysics/src/)
+	(mkdir distrib/nonlin; cp -r nonlin/lib distrib/nonlin/; cp -r nonlin/include distrib/nonlin/)
+	(mkdir distrib/postproc; cp -r postproc/bin distrib/postproc/)
 
 eqn:
 	(cd eqns/MultiPhysics/src; make clean; make)
@@ -29,7 +47,7 @@ test:
 
 clean:
 	(cd postproc/src; make clean)
-	(cd global/src; make clean)
+	(cd graph/src; make clean)
 	(cd linalg/src; make clean)
 	(cd graph/src; make clean)
 	(cd pblms/default; make clean)
@@ -44,7 +62,7 @@ endif
 
 purge:
 	(cd postproc/src; make clean)
-	(cd global/src; make purge)
+	(cd graph/src; make purge)
 	(cd linalg/src; make purge)
 	(cd graph/src; make purge)
 	(cd pblms/default; make purge)
