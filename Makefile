@@ -6,7 +6,7 @@ include rules.mk
 default: rules pstprc daryl
 	
 daryl: 
-	(cd graph/src; make clean; make)
+	(cd global/src; make clean; make)
 	(cd linalg/src; make clean; make)
 	(cd graph/src; make clean; make)
 	(cd pblms/default; make clean; make)
@@ -47,7 +47,7 @@ test:
 
 clean:
 	(cd postproc/src; make clean)
-	(cd graph/src; make clean)
+	(cd global/src; make clean)
 	(cd linalg/src; make clean)
 	(cd graph/src; make clean)
 	(cd pblms/default; make clean)
@@ -62,7 +62,7 @@ endif
 
 purge:
 	(cd postproc/src; make clean)
-	(cd graph/src; make purge)
+	(cd global/src; make purge)
 	(cd linalg/src; make purge)
 	(cd graph/src; make purge)
 	(cd pblms/default; make purge)
