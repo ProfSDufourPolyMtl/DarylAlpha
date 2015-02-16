@@ -5688,19 +5688,15 @@
 
 ! CHERCHE LE TYPE D'INTERPOLANT DE TAU ET F
       InterpTypeF   = getVarInterpType(ED, 'F1', err)
-
-! A VOIR #$@#$@#%$@#%#$%@$#%#$%@#$
-!       InterpTypeTau = getVarInterpType(ED, 'T11', err)
+      InterpTypeTau = getVarInterpType(ED, 'T11', err)
 
 ! CHERCHE LES INFORMATIONS SUR L'ELEMENT DE REFERENCE
       nbElVert = getElNbVert(ED,err)
       nbElEdge = getElNbEdge(ED,err)
 
       ldum = .false.
-      ! A VOIR #$@#$@#%$@#%#$%@$#%#$%@#$
-!       if(InterpTypeF=='P2LAGRDG' .OR. InterpTypeTau=='P2LAGRDG') 
-!      &   ldum = .true.
-      if(InterpTypeF=='P2LAGRDG') ldum = .true.
+      if(InterpTypeF=='P2LAGRDG' .OR. InterpTypeTau=='P2LAGRDG') 
+     &   ldum = .true.
 
 ! ALLOCATION DES TABLES
       if(ldum)then 
@@ -5739,10 +5735,6 @@
       integer                                   :: i
       integer                                   :: j
       integer                                   :: l
-      integer                                   :: nbFace1            
-      integer                                   :: nbFace2            
-      integer                                   :: nbFace3            
-      integer                                   :: nbFace4 
       integer                                   :: neiE
       integer                                   :: neiF
       integer,dimension(:,:),pointer            :: elFaceGraph  =>NULL()
@@ -5796,11 +5788,6 @@
       MappingMat(4,2) = MappingMat(2,4)
       MappingMat(4,3) = MappingMat(3,4)
 
-! INITIALISE LES INDICES POUR LES TABLES DE FLUX
-      nbFace1 = 1
-      nbFace2 = 1
-      nbFace3 = 1
-      nbFace4 = 1
 ! RECUPERE LES CARACTERISTIQUES DE L ELEMENT DE REFERENCE
       nbElTotNode = getVarElNbNode(ED,'',err)
       nbElTotNode = nbElTotNode + getVarElNbDNode(ED,'',err)
@@ -5816,8 +5803,8 @@
       elNbFace     = getElNbFace(ED, err)
 
       InterpTypeF   = getVarInterpType(ED, 'F1', err)
-!       InterpTypeTau = getVarInterpType(ED, 'T11', err)
-
+      InterpTypeTau = getVarInterpType(ED, 'T11', err)
+      
 ! CALCUL DU OFFSET AU SEIN DE LA CONNECTIVITE POUR UN ELEMENT
 ! ATTENTION : -POUR LA RENUMEROTATION, ON DOIT AJOUTER 1 PUISQUE ON L 
 !              ADDITIONNE AU RESULTAT DE elFaceGraph
@@ -5827,11 +5814,11 @@
 !              COMPOSANTE DE TAU (TAU33) POUR CREER LA TABLE DE 
 !              CORRESPONDANCE. DE TOUTE MANIERE, LES COMPOSANTES ONT LE 
 !              MEME NOMBRE DE DDL
-!       if(InterpTypeF>=InterpTypeTau)then
-!          elOffSet = getVarElNbNode(MD%ED,'',err) + 1
-!       else
+      if(InterpTypeF>=InterpTypeTau)then
+         elOffSet = getVarElNbNode(MD%ED,'',err) + 1
+      else
          elOffSet = getVarElNbNode(MD%ED,'',err) + 1 
-!       endif
+      endif
 ! ET S'ASSURER QUE P2 PEUT ETRE BIEN CALCULE QUI A ASSEZ DE NOEUDS (SOMMET ET ARRETE)
 ! IL FAUT CHOISIR LE OFFSET DE SORTE QU'IL COMMENCE AU PLUS RICHE
 ! APRES DANS LA FONCTION GETFLUXTABLE, ON AJUSTE LE OFFSET POUR L'AUTRE

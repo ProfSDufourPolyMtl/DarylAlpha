@@ -4,7 +4,7 @@
 ! SECTION CONTAINS.
 ! PARAMETRES DE COMMUNICATION
       logical, parameter                  :: IOS_VERBOSE       = .true.
-      logical, parameter                  :: IOS_STATISTICS    = .true.
+      logical, parameter                  :: IOS_STATISTICS    = .false.
 
 ! FLUX D'ENTREE-SORTIE STANDARD
       integer, parameter                  :: IOS_STDIN         = 5

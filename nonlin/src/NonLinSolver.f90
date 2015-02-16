@@ -179,6 +179,10 @@
       logical                                      :: FDCapForce
       logical                                      :: FDLorentz
       logical                                      :: FDExtForce
+
+      logical                                      :: FDVESUPG
+      logical                                      :: FDVEDG 
+      double precision                             :: DVESSParam
       
       logical                                      :: Heat
       character(len=8)                             :: HTElType
@@ -245,8 +249,8 @@
       integer                                      :: DGmaxIter
       
       integer                                      :: PrecDeg
-      double precision, dimension(32)              :: Adim
-      logical, dimension(23)                       :: OptVar
+      double precision, dimension(35)              :: Adim
+      logical, dimension(25)                       :: OptVar
       
       integer                                      :: nbElTag
       double precision                             :: ddum
@@ -290,7 +294,8 @@
      &  Stokes, FDElType, FDConvection, FDViscoel, FDViscoelModel, 
      &  FDViscoelForm, FDGravity, FDBoussinesq, FDBoussRefTemp, 
      &  FDCentrifugal, FDCoriolis, 
-     &  FDCapForce, FDLorentz, FDExtForce, Heat, HTElType, HTConvection,
+     &  FDCapForce, FDLorentz, FDExtForce,
+     &  FDVESUPG, FDVEDG, DVESSParam, Heat, HTElType, HTConvection,
      &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
      &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm,  
@@ -334,7 +339,7 @@
 
       call ElementInitialize
      &  (
-     &  NLS%ED, Stokes, FDElType, FDViscoel, Heat, HTElType, 
+     &  NLS%ED, Stokes, FDElType, FDViscoel, FDVEDG, Heat, HTElType, 
      &  Transport, TRDG, TRnbFluid, TRElType, Maxwell, EMElType, 
      &  EMMixed, err
      &  )
@@ -352,7 +357,10 @@
          return
       endif
 
-      call meshInitialize(NLS%MD, NLS%ED, NLS%QD, TRDG, err)
+      NLS%DG = .false.
+      if(TRDG .or. FDVEDG) NLS%DG = .true.
+
+      call meshInitialize(NLS%MD, NLS%ED, NLS%QD, NLS%DG, err)
       if(err /= 0) stop
       
 ! MODULE DE LA PHYSIQUE
@@ -444,6 +452,7 @@
      &  Stokes, 
      &  FDConvection, FDViscoel, FDGravity, FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce, FDBoussinesq, FDBoussRefTemp, 
+     &  FDVESUPG, FDVEDG, DVESSParam, FDViscoelModel, 
      &  
      &  Heat, 
      &  HTConvection, HTViscDiss, HTJoule, HTExtForce, 
@@ -488,7 +497,6 @@
       NLS%DGMaxIter      = DGMaxIter
       NLS%Galerkin       = .false.
       if(Stokes .or. Heat .or. TRSUPG) NLS%Galerkin = .true.
-      NLS%DG             = TRDG
       NLS%nbElement = getMeshNbElement(NLS%MD, err)
       if(err==0) allocate(NLS%DGElCheck(NLS%nbElement), stat=err)
       if(err==0) allocate(NLS%DGElRenum(NLS%nbElement), stat=err)
@@ -1646,6 +1654,9 @@
       from    = 'NLSWriteSolution'
       message = ''
 
+! ANALYSE DE CONVERGENCE 
+      call computeError(NLS%MP, NLS%SOL(1)%DP, err) ! 
+      
       call WriteSolution
      &   (
      &   NLS%MP, trim(filename), NLS%maxTimeStep, NLS%timeStep, 
