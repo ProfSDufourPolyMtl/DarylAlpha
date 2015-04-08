@@ -40,6 +40,8 @@
       integer                                   :: nbKnown     = 0
       logical                                   :: disc        = .false.
       logical                                   :: vect        = .false.
+      logical                                   :: EdgeVect    = .false.
+      logical                                   :: FaceVect    = .false. 
       end type MeshVar           
 !======================================================================!
 !                                                                      !
@@ -65,6 +67,8 @@
 ! TABLE DE FLUX
       type(FluxTable)                           :: FT            
 
+! TABLE POUR LES RAVIART-THOMAS           
+      integer, dimension(:,:), pointer          :: FaceDDl2El   =>NULL()
 ! TABLE DES TAGS POUR LES FACES
       integer, dimension(:,:), pointer          :: TagFace      =>NULL()
 
@@ -208,7 +212,8 @@
       private                             :: getNbGeoNodeFromFile
       
       private                             :: getVectFlag
-      private                             :: getVectSOL      
+      private                             :: getVectSOLNedelec    
+      private                             :: getVectSOLRaviartThomas  
 
 
       private                             :: BuildSurfaceElement
@@ -262,18 +267,27 @@
          MD%Var(i)%nbKnown    = 0
          MD%Var(i)%disc       = .false.
          MD%Var(i)%vect       = .false.
+         MD%Var(i)%EdgeVect   = .false.
+         MD%Var(i)%FaceVect   = .false.
       enddo      
       
 ! ACQUISIITON DES VARIABLES ACTIVES 
       call GetActiveVar(MD%ED,MD%VarName,MD%nbVar,err)
-      
+
 ! INITIALISATION DES VARIABLES ACTIVES
       do i = 1, MD%nbVar
          ID = getVarID(trim(MD%VarName(i)),err)
-         
          MD%Var(ID)%name = trim(MD%VarName(i))
          MD%Var(ID)%vect = isVectorialVar(MD%ED,trim(MD%VarName(i)),err)
          MD%Var(ID)%disc = isDiscVar(MD%ED,trim(MD%VarName(i)),err)
+         MD%Var(ID)%EdgeVect = isEdgeVectorialVar
+     &                         (
+     &                          MD%ED, trim(MD%VarName(i)), err
+     &                         )
+         MD%Var(ID)%FaceVect = isFaceVectorialVar
+     &                         (
+     &                          MD%ED, trim(MD%VarName(i)), err
+     &                         )
 
       enddo
       
@@ -356,7 +370,7 @@
          call WriteErrMessage(err, 'meshInitialize2')
          return 
       endif
-      
+
 ! CONNECTION A L'ELEMENT DE REFERENCE
       if(associated(ED))then 
          if(isElementInitialized(ED))then 
@@ -369,7 +383,7 @@
          err = FAILURE()
          call WriteErrMessage(err, from, 'Element => NULL()')
       endif  
-      
+
 ! INITIALISATION DES VARIABLES
       call MeshVarInitialize(MD, err)
             
@@ -390,7 +404,7 @@
       MD%INITIALIZED =.true.
 
 ! GESTION DE L'IMPRESSION DES MESSAGES D'ETATS
-      message = .false.
+      message = .true.
 
 ! RECCUPERATION DES DONNEES NECESSAIRES DANS LE MODULE ELEMENT
       elNbNode = getVarElNbNode(MD%ED, '',err)
@@ -786,6 +800,8 @@
 
       if(associated(MD%TagFace)) deallocate(MD%TagFace)
       
+      if(associated(MD%FaceDDl2El)) deallocate(MD%FaceDDl2El)
+
       MD%nbOptDOF       = 0
       MD%nbOpt          = 0
       
@@ -908,15 +924,21 @@
 
 ! VARIABLE(S)
       integer                                   :: i            = 0
-      integer                                   :: k            = 0
       integer                                   :: n            = 0 
       integer                                   :: ID
       integer                                   :: e1
       integer                                   :: e2
+      integer                                   :: f1 
+      integer                                   :: f2 
+      integer                                   :: f3
       double precision                          :: val          = 0.0d0
       integer                                   :: nbQuad       = 0
       double precision, dimension(:,:), pointer :: Quad        => NULL()
       double precision, dimension(:), pointer   :: Weight      => NULL()
+      integer                                   :: nbQuad2D     = 0 
+      double precision, dimension(:,:), pointer :: Quad2D      => NULL()
+      double precision, dimension(:), pointer   :: Weight2D    => NULL()
+      double precision, dimension(3,4)          :: elVert
       
 ! VERIFICATION
       if(.not. MD%INITIALIZED)then
@@ -932,6 +954,10 @@
       nbQuad = getQuadNbPoint(MD%QD,1,err)
       call getQuadPoint(MD%QD,1,Quad,err)
       call getQuadWeight(MD%QD,1,Weight,err)
+      nbQuad2D = getQuadNbPoint(MD%QD,2,err)
+      call getQuadPoint(MD%QD,2,Quad2D,err)
+      call getQuadWeight(MD%QD,2,Weight2D,err)
+
 
 ! RECHERCHE DES DDL CONNUS
       do n = MD%nbVar, 1, -1
@@ -940,15 +966,29 @@
             do i = 1, MD%Var(ID)%nbDOF
                if(MD%Var(ID)%numbr(i)>MD%nbUnknown)then 
                   if(MD%Var(ID)%vect) then
-                     if(MD%nbEdgeTag(i)>0)then 
+                     if(MD%nbEdgeTag(i)>0 .and. MD%Var(ID)%EdgeVect)then 
                         e1  = MD%EdgeVert(1,i)
                         e2  = MD%EdgeVert(2,i)
                         
-                        val = getVectSOL
+                        val = getVectSOLNedelec
      &                  (
      &                  MD%Var(ID)%name, MD%EdgeTag(:,i),  
      &                  MD%nbEdgeTag(i), Quad, Weight, nbQuad,  
      &                  MD%coord(:,e1), MD%coord(:,e2), t
+     &                  )
+                        SOL(MD%Var(ID)%numbr(i)) = val
+                     endif
+                     if(MD%nbFaceTag(i)>0 .and. MD%Var(ID)%FaceVect)then
+                        f1  = MD%FaceVert(1,i)
+                        f2  = MD%FaceVert(2,i)
+                        f3  = MD%FaceVert(3,i)
+
+                        val = getVectSOLRaviartThomas
+     &                  (
+     &                  MD%Var(ID)%name, MD%FaceTag(:,i), 
+     &                  MD%nbFaceTag(i), Quad2D, Weight2D, nbQuad2D, 
+     &                  MD%coord(:,f1), MD%coord(:,f2), MD%coord(:,f3),
+     &                  f1, f2, f3, t, err
      &                  )
                         SOL(MD%Var(ID)%numbr(i)) = val
                      endif
@@ -970,6 +1010,8 @@
 
       nullify(Quad)
       nullify(Weight)
+      nullify(Quad2D)
+      nullify(Weight2D)
 
       err = OK()
       return
@@ -997,7 +1039,10 @@
       integer                                   :: nbQuad       = 0
       double precision, dimension(:,:), pointer :: Quad        => NULL()
       double precision, dimension(:), pointer   :: Weight      => NULL()
-      
+      integer                                   :: nbQuad2D     = 0 
+      double precision, dimension(:,:), pointer :: Quad2D      => NULL()
+      double precision, dimension(:), pointer   :: Weight2D    => NULL()
+
       double precision, dimension(3)            :: vect       = 0.0d0
       double precision, dimension(3)            :: dtmp
       double precision, dimension(3)            :: coord
@@ -1006,6 +1051,18 @@
       double precision                          :: SolInit
       integer                                   :: offSet
       integer                                   :: elNbDNode
+      double precision, dimension(3,3)          :: TriaVert 
+      double precision, dimension(3)            :: normalVect
+      double precision                          :: ddum 
+      logical                                   :: isEdgeVect
+      logical                                   :: isFaceVect 
+      integer                                   :: f1 
+      integer                                   :: f2 
+      integer                                   :: f3
+      double precision                          :: sign 
+      double precision                          :: jac2D
+
+
 ! VERIFICATION
       if(.not. MD%INITIALIZED)then
          SOL = 0.0d0
@@ -1019,6 +1076,9 @@
       nbQuad = getQuadNbPoint(MD%QD,1,err)
       call getQuadPoint(MD%QD,1,Quad,err)
       call getQuadWeight(MD%QD,1,Weight,err)
+      nbQuad2D = getQuadNbPoint(MD%QD,2,err)
+      call getQuadPoint(MD%QD,2,Quad2D,err)
+      call getQuadWeight(MD%QD,2,Weight2D,err)
 
 ! ATTENTION : POUR LE MOMENT, ON NE GERE PAS DEUX VARIABLES DG EN MEME 
 !             TEMPS 
@@ -1026,13 +1086,18 @@
 ! RECHERCHE DES DDL CONNUS
       do n = MD%nbVar, 1, -1
          ID =  getVarID(MD%VarName(n),err)
+         isEdgeVect = .false.
+         isFaceVect = .false.
+         isEdgeVect = isEdgeVectorialVar(MD%ED, MD%VarName(n), err)
+         isFaceVect = isFaceVectorialVar(MD%ED, MD%VarName(n), err)
          if(MD%Var(ID)%disc)then
             elNbDNode = getVarElNbDNode(MD%ED,'',err)
             offSet = MD%nbNode - MD%nbElement*elNbDNode
          endif
          do i = 1, MD%Var(ID)%nbDOF
             if(MD%Var(ID)%vect) then
-               if(MD%Var(ID)%numbr(i)<=MD%nbUnknown .or. 
+               if(isEdgeVect)then 
+                if(MD%Var(ID)%numbr(i)<=MD%nbUnknown .or. 
      &            MD%nbEdgeTag(i)==0)then  
         
                   e1 = MD%EdgeVert(1,i)
@@ -1056,9 +1121,47 @@
      &                       +  vect(3)*dtmp(3))*Weight(k)
                   enddo
                   SOL(MD%Var(ID)%numbr(i)) = SolInit
-               endif
-            elseif(MD%Var(ID)%disc)then
+                endif
+              endif
 
+              if(isFaceVect)then  
+                if(MD%Var(ID)%numbr(i)<=MD%nbUnknown .or. 
+     &            MD%nbFaceTag(i)==0)then  
+
+                  f1  = MD%FaceVert(1,i)
+                  f2  = MD%FaceVert(2,i)
+                  f3  = MD%FaceVert(3,i)
+                     
+                  triaVert(:,1) = MD%coord(:,f1) 
+                  triaVert(:,2) = MD%coord(:,f2) 
+                  triaVert(:,3) = MD%coord(:,f3)
+
+! ACQUISITION DU SIGNE VENANT DE LA CONVENTION DE L'ORIENTATION
+                  sign = FaceVectSign(f1,f2,f3)   
+
+                  jac2D = AreaJacobian(triaVert, normalVect)   
+                  SolInit = 0.0d0
+                  do k = 1, nbQuad2D
+                    call El2DEl3DK
+     &                   (
+     &                    Quad2D(:,k), triaVert, coord, err
+     &                   ) 
+
+                    call InitialSolution
+     &               (
+     &               trim(MD%Var(ID)%name),coord,dtmp
+     &               )
+                    SolInit = SolInit 
+     &                       + (normalVect(1)*dtmp(1)
+     &                       +  normalVect(2)*dtmp(2)
+     &                       +  normalVect(3)*dtmp(3))*Weight2D(k)
+                  enddo
+                  SolInit = SolInit*sign*abs(jac2D)*2.0d0
+                  SOL(MD%Var(ID)%numbr(i))=SolInit
+                endif
+              endif
+
+            elseif(MD%Var(ID)%disc)then
                   call InitialSolution
      &            (
      &            trim(MD%Var(ID)%name), MD%coord(:,i+offSet),SolInit
@@ -2629,6 +2732,9 @@
       integer                                   :: elNbNode     = 0
       integer                                   :: elNbDNode    = 0
       integer                                   :: elNbTotNode  = 0
+      integer                                   :: elNbVect     = 0 
+      integer                                   :: offSet       = 0
+      integer                                   :: idum         = 0
       
       double precision, dimension(3,8)          :: elVert       = 0
       double precision, dimension(:,:), pointer :: elCoord      =>NULL()
@@ -2657,26 +2763,33 @@
       elNbVert = getElNbVert(MD%ED, err)
       elNbNode = getVarElNbNode(MD%ED, '', err)
       elNbDNode= getVarElNbDNode(MD%ED, '', err)
-      elNbTotNode = elNbNode + elNbDNode
-
+      elNbVect = getVarElNbVect(MD%ED, '', err)
+      elNbTotNode = elNbNode + elNbVect + elNbDNode
+      offSet = elNbNode + elNbVect 
       call getElCoord(MD%ED, elCoord,err)
 
 ! AJOUT DES NOEUDS A DANS COORD
       do i=1, MD%nbElement
          do j = elNbVert+1, elNbTotNode
-            m = MD%connect(j,i)
-            if(j>elNbNode) m = m + MD%nbNode - elNbDNode*MD%nbElement 
-            do k = 1, elNbVert
-               elVert(1:3,k) = MD%coord(1:3,MD%connect(k,i))
-            enddo
+! ON EVITE LES DDLS VECTORIELS 
+            if(j <= elNbNode .or. j > offSet)then 
+               m = MD%connect(j,i)            
+               if(j>offSet) m = m + MD%nbNode - elNbDNode*MD%nbElement 
+               do k = 1, elNbVert
+                  elVert(1:3,k) = MD%coord(1:3,MD%connect(k,i))
+               enddo
 
-            if(toFill(m))then
-               call el2ElK
-     &         (
-     &         elCoord(:,j),elVert(1:3,1:elNbVert),MD%coord(:,m),err
-     &         )
-               toFill(m) = .false.
-            endif
+               if(toFill(m))then
+                  idum = j 
+! ON PREND EN COMPTE LES DDLS VECTORIELS S'IL Y EN A 
+                  if(j>offSet) idum = j - elNbVect 
+                  call el2ElK
+     &            (
+     &          elCoord(:,idum),elVert(1:3,1:elNbVert),MD%coord(:,m),err
+     &            )
+                  toFill(m) = .false.
+               endif
+            endif 
          enddo
       enddo 
 
@@ -3856,6 +3969,9 @@
 
 ! INITIALISATION DE LA TABLE DES TAGS POUR LES FACES
       call getElFaceGraph(MD%ED, elFaceGraph, err)
+      do i = 1, nbElFace 
+         call IZEROS(MD%nbElement, MD%TagFace(:,i))
+      enddo 
 
 ! CONSTRUCTION DES LA LISTE ELEMENT DE SURFACE ELEMENT TAG
       do i = 1 , MD%nbSurfEL
@@ -4015,13 +4131,20 @@
             do i = MD%Var(ID)%nbDOF, 1, -1
                flag = 0
                if(MD%Var(ID)%vect)then
-                  if(MD%nbEdgeTag(i) /= 0) then
+                  if(MD%nbEdgeTag(i) /= 0 .and. MD%Var(ID)%EdgeVect)then
                      flag = getVectFlag
      &               (
      &               MD%Var(ID)%Name,MD%EdgeTag(:,i),MD%nbEdgeTag(i),
      &               (/0.0d0,0.0d0,0.0d0/)
      &               )
-                  endif              
+                  endif  
+                  if(MD%nbFaceTag(i) /= 0 .and. MD%Var(ID)%FaceVect)then
+                     flag = getVectFlag
+     &               (
+     &               MD%Var(ID)%Name,MD%FaceTag(:,i),MD%nbFaceTag(i),
+     &               (/0.0d0,0.0d0,0.0d0/)
+     &               )
+                  endif            
                elseif(.not. MD%Var(ID)%disc)then
                   if(MD%nbNodeTag(i) /= 0)then
                      flag = getNodeFlag
@@ -4031,7 +4154,6 @@
      &               )
                   endif                 
                endif
-            
                if(flag /= 0) then 
                   if(MD%Var(ID)%vect)then
                      if(MD%MergedVect(i) == i)then
@@ -4056,32 +4178,31 @@
             enddo
       enddo 
       
-      
 ! NUMEROTATION DES DDL INCONNUS
 ! POUR LES VARIABLES DISCONTINUES (DG) ON CONSIDERE QUE TOUS LES DDL SONT CONNUS
-      if(.not. MD%Var(ID)%disc)then
          MD%nbUnknown = 0
          do n = 1, MD%nbVar
             ID = getVarID(MD%VarName(n),err)
-            do j = 1, MD%Var(ID)%nbDOF
-               if(MD%Var(ID)%numbr(j) == 0)then
-                  if(MD%Var(ID)%vect)then         
-                     if(MD%MergedVect(j) == j)then
+            if(.not. MD%Var(ID)%disc)then
+               do j = 1, MD%Var(ID)%nbDOF
+                  if(MD%Var(ID)%numbr(j) == 0)then
+                     if(MD%Var(ID)%vect)then         
+                        if(MD%MergedVect(j) == j)then
                         MD%nbUnknown         = MD%nbUnknown         + 1
                         MD%Var(ID)%nbUnknown = MD%Var(ID)%nbUnknown + 1
                         MD%Var(ID)%numbr(j)  = MD%nbUnknown
-                     endif
-                  elseif(.not. MD%Var(ID)%disc)then
-                     if(MD%MergedNode(j) == j)then
+                        endif
+                     elseif(.not. MD%Var(ID)%disc)then
+                        if(MD%MergedNode(j) == j)then
                         MD%nbUnknown         = MD%nbUnknown         + 1
                         MD%Var(ID)%nbUnknown = MD%Var(ID)%nbUnknown + 1
                         MD%Var(ID)%numbr(j)  = MD%nbUnknown
+                        endif
                      endif
                   endif
-               endif
-            enddo 
+               enddo 
+            endif
          enddo
-      endif
       
 ! CONTRACTION DE DDL
       if(MD%isPeriodic)then
@@ -4294,7 +4415,7 @@
 !======================================================================!
 !                                                                      !
 !======================================================================!
-      double precision function getVectSOL
+      double precision function getVectSOLNedelec
      &   (
      &   var, tagList, nbTag, Quad, Weight, nbQuad, coord1, coord2, t
      &   )
@@ -4340,14 +4461,14 @@
       enddo
 
 ! ON "PROJECTE" POUR OBTENIR LE COEFFICIENT
-      getVectSOL  = 0.0d0
+      getVectSOLNedelec  = 0.0d0
       if(flag0 > 0)then
          vect = coord2 - coord1      
          do k = 1, nbQuad
             coord = coord1 + Quad(1,k)*vect     
             call Dirichlet(trim(var), tag, coord, t, flag0, dtmp)
             
-            getVectSOL = getVectSOL 
+            getVectSOLNedelec = getVectSOLNedelec 
      &                 + (vect(1)*dtmp(1)
      &                 +  vect(2)*dtmp(2)
      &                 +  vect(3)*dtmp(3))*Weight(k)
@@ -4355,7 +4476,7 @@
       endif
 
       return 
-      end function getVectSOL
+      end function getVectSOLNedelec
 !======================================================================!
 !                                                                      !
 !======================================================================!
@@ -4492,7 +4613,7 @@
            
             call addTag
      &      (
-     &      tag,MD%FaceTag(:,FaceId), MD%nbFaceTag(FaceID), err
+     &      tag, MD%FaceTag(:,FaceId), MD%nbFaceTag(FaceID), err
      &      )
          endif
       enddo
@@ -5096,7 +5217,7 @@
      & nbIntNode, nbElEdge*nbEdgeVect, nbElFace*nbFaceVect, 
      & nbElVert*nbVertDNode, nbElEdge*nbEdgeDNode, nbElFace*nbFaceDNode,
      & nbIntDNode
-     
+
 ! LISTE DES VARIABLES
       write(IOS_VAR,'(i0)') MD%nbVar + MD%nbOpt
       do n = 1, MD%nbVar
@@ -5815,9 +5936,11 @@
 !              CORRESPONDANCE. DE TOUTE MANIERE, LES COMPOSANTES ONT LE 
 !              MEME NOMBRE DE DDL
       if(InterpTypeF>=InterpTypeTau)then
-         elOffSet = getVarElNbNode(MD%ED,'',err) + 1
+         elOffSet = getVarElNbNode(MD%ED,'',err) + 
+     &              getVarElNbVect(MD%ED,'', err) + 1
       else
-         elOffSet = getVarElNbNode(MD%ED,'',err) + 1 
+         elOffSet = getVarElNbNode(MD%ED,'',err) + 
+     &              getVarElNbVect(MD%ED,'', err) + 1 
       endif
 ! ET S'ASSURER QUE P2 PEUT ETRE BIEN CALCULE QUI A ASSEZ DE NOEUDS (SOMMET ET ARRETE)
 ! IL FAUT CHOISIR LE OFFSET DE SORTE QU'IL COMMENCE AU PLUS RICHE
@@ -6120,5 +6243,132 @@
       end function isMeshVarDisc
 !======================================================================!
 !                                                                      !
-!======================================================================!                                                                    !
+!======================================================================! 
+      double precision function getVectSOLRaviartThomas
+     &   (
+     &   var, tagList, nbTag, Quad2D, Weight2D, nbQuad2D, coord1,  
+     &   coord2, coord3, ind1, ind2, ind3, t, err
+     &   )
+      implicit none 
+
+! ARGUMENT(S)
+      character(len=*), intent(in)                    :: var
+      integer, dimension(:), intent(in)               :: tagList
+      integer, intent(in)                             :: nbTag
+      double precision, dimension(:,:), intent(in)    :: Quad2D
+      double precision, dimension(:), intent(in)      :: Weight2D
+      integer, intent(in)                             :: nbQuad2D
+      double precision, dimension(:), intent(in)      :: coord1
+      double precision, dimension(:), intent(in)      :: coord2
+      double precision, dimension(:), intent(in)      :: coord3
+      integer, intent(in)                             :: ind1
+      integer, intent(in)                             :: ind2
+      integer, intent(in)                             :: ind3
+      double precision, intent(in)                    :: t
+      integer                                         :: err
+
+! VARIABLE(S)
+      integer                                   :: i
+      integer                                   :: k
+      integer                                   :: flag0
+      integer                                   :: flag1
+      integer                                   :: tag
+      double precision                          :: ddum 
+      double precision, dimension(3)            :: dtmp    
+      double precision, dimension(3)            :: normalVect
+      double precision, dimension(3)            :: coord
+      double precision, dimension(3)            :: baryFaceCoord 
+      double precision, dimension(3,3)          :: TriaVert 
+      integer, dimension(4), parameter          :: NodExclu =(/4,3,1,2/)
+      double precision                          :: sign
+      double precision                          :: jac2D 
+      character(len=32)                         :: message
+
+! RECHERCHE DU FLAG
+      i       = 1
+      flag0   = 0
+      flag1   = 0
+      tag     = 0
+
+! DIRICHLET VECTORIEL
+      do i = 1, nbTag 
+         call Dirichlet(trim(var),tagList(i),coord1,t,flag1,dtmp)
+! PRIORITE AU FLAG LE PLUS ELEVE.
+! EN D'AUTRES TERMES UNE CONDITION MUNIE D'UN FLAG PLUS ELEVE
+! PRIME SUR LES AUTRES.
+         if(flag1 > flag0)then
+            flag0 = flag1
+            tag   = tagList(i)
+         endif
+      enddo
+! ATTENTION : ON NE REORDONNE PAS LES SOMMETS POUR QUE CE SOIT 
+!             CONSISTANT AVEC LES FONCTIONS TESTS. DANS L'INTERPOLATION,
+!             ON TIENDRA COMPTE DU SIGNE.
+
+! ON "PROJECTE" POUR OBTENIR LE COEFFICIENT
+      getVectSOLRaviartThomas  = 0.0d0
+      triaVert(:,1) = coord1 
+      triaVert(:,2) = coord2 
+      triaVert(:,3) = coord3
+
+      if(flag0 > 0)then
+         jac2D = AreaJacobian(triaVert, normalVect)  
+
+! ACQUISITION DU SIGNE VENANT DE LA CONVENTION DE L'ORIENTATION
+         sign = FaceVectSign(ind1,ind2,ind3)
+
+! TRANSFERT DES POINTS DE GAUSS DU TRIANGLE 2D SUR LA FACE DU
+! TETRAEDRE 
+         do k = 1, nbQuad2D
+            call El2DEl3DK
+     &           (
+     &            Quad2D(:,k), triaVert, coord, err
+     &           ) 
+            call Dirichlet(trim(var), tag, coord, t, flag0, dtmp)
+            
+            getVectSOLRaviartThomas = getVectSOLRaviartThomas 
+     &                 + (normalVect(1)*dtmp(1)
+     &                 +  normalVect(2)*dtmp(2)
+     &                 +  normalVect(3)*dtmp(3))*Weight2D(k)
+         enddo
+         getVectSOLRaviartThomas=getVectSOLRaviartThomas*sign*abs(jac2D)
+         getVectSOLRaviartThomas = 2.0d0*getVectSOLRaviartThomas
+      endif
+
+      return 
+      end function getVectSOLRaviartThomas
+!======================================================================!
+!                                                                      !
+!======================================================================!
+      integer function getMeshVarNbKnown(MD, var, err)
+      implicit none 
+! ARGUMENT(S)
+      type(MeshData), intent(in)                :: MD
+      character(len=*), intent(in)              :: var
+      integer, intent(out)                      :: err 
+      
+! VARIABLES
+      integer                                   :: ID      
+
+! VERIFICATION
+      if(.not. MD%INITIALIZED)then
+         getMeshVarNbKnown = 0
+
+         err = FAILURE()
+         call WriteErrMessage(err,'getMeshVarNbUnknown')
+         return
+      endif
+
+! NOMBRE D'INCONNU SELON VARIABLE
+      getMeshVarNbKnown = 0
+      err = OK()
+      
+      ID = getVarID(var, err)
+      if(err == 0) getMeshVarNbKnown = MD%Var(ID)%nbKnown
+
+      return
+      end function getMeshVarNbKnown
+!======================================================================!
+!                                                                      !
+!======================================================================!                                                         !
       end module MeshMod

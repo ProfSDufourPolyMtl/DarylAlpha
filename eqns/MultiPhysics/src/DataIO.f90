@@ -39,7 +39,8 @@
      &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
      &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm,   
-     &  EMExtForce, EMMixed, EMRegul, EMeps, Turbulence, TurbViscModel,  
+     &  EMExtForce, EMMixed, EMRegul, EMeps, Darcy, PMElType, 
+     &  PMExtForce, Turbulence, TurbViscModel,  
      &  TurbViscCS, TurbViscDelta, Unsteady, TimeScheme, maxTimeStep,  
      &  order, adapt, dtMax, dtMin, dtRtol, dtAtol, solver, krylov, 
      &  pkrylov, LPrecond, LPType, RPrecond, RPType, reordering, Maxfil, 
@@ -93,6 +94,10 @@
       logical, intent(out)                         :: EMMixed
       logical, intent(out)                         :: EMRegul
       double precision, intent(out)                :: EMeps
+
+      logical, intent(out)                         :: Darcy 
+      character(len=*), intent(out)                :: PMElType 
+      logical, intent(out)                         :: PMExtForce
       
       logical, intent(out)                         :: Turbulence
       character(len=*), intent(out)                :: TurbViscModel
@@ -293,6 +298,15 @@
       read(IOS_DATA, *) DVESSParam           
       read(IOS_DATA, *) OptVar(24)           
       read(IOS_DATA, *) OptVar(25)  
+
+      read(IOS_DATA, *) Darcy 
+      read(IOS_DATA, *) PMExtForce
+      read(IOS_DATA, *) PMElType
+      read(IOS_DATA, *) Adim(36)
+      read(IOS_DATA, *) Adim(37)
+      read(IOS_DATA, *) Adim(38)
+      read(IOS_DATA, *) Adim(39)
+      read(IOS_DATA, *) Adim(40)
       
       close(IOS_DATA)
 
@@ -551,7 +565,8 @@
      &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
      &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm, 
-     &  EMExtForce, EMMixed, EMRegul, EMeps, Turbulence, TurbViscModel,  
+     &  EMExtForce, EMMixed, EMRegul, EMeps, Darcy, PMElType, 
+     &  PMExtForce, Turbulence, TurbViscModel,  
      &  Unsteady, TimeScheme, maxTimeStep, order, adapt, dtMax, dtMin,  
      &  dtRtol, dtAtol, solver, krylov, pkrylov, LPrecond, LPType, 
      &  RPrecond, RPType, reordering, Maxfil, maxtol, atol, MaxPicard, 
@@ -603,6 +618,10 @@
       logical, intent(in)                          :: EMMixed
       logical, intent(in)                          :: EMRegul
       double precision, intent(in)                 :: EMeps
+
+      logical, intent(in)                          :: Darcy 
+      character(len=*), intent(in)                 :: PMElType
+      logical, intent(in)                          :: PMExtForce
       
       logical, intent(in)                          :: Turbulence
       character(len=*), intent(in)                 :: TurbViscModel
@@ -847,6 +866,19 @@
          write(IOS_LOG,'(a)') 
      &   '|                                                           |'
       endif 
+     
+      if(Darcy)then 
+         on_off = Bool2Char(Darcy)
+         write(IOS_LOG,'(a,1x,a,t61,a)')  
+     &   "| Equation des milieux poreux  : ", on_off,                "|"
+ 
+         write(IOS_LOG,'(a,1x,a,t61,a)') 
+     &   "| Type d'element               : ", PMelType,              "|"
+          
+         on_off = Bool2Char(PMExtForce)
+         write(IOS_LOG,'(a,1x,a,t61,a)')  
+     &   "| Force externe de l'usager    : ", on_off,                "|" 
+      endif
       
       if(Turbulence)then 
          write(IOS_LOG,'(a)') 

@@ -211,6 +211,10 @@
       logical                                      :: EMMixed
       logical                                      :: EMRegul
       double precision                             :: EMeps
+
+      logical                                      :: Darcy 
+      character(len=8)                             :: PMElType 
+      logical                                      :: PMExtForce
       
       logical                                      :: Turbulence
       character(len=16)                            :: TurbViscModel
@@ -249,7 +253,7 @@
       integer                                      :: DGmaxIter
       
       integer                                      :: PrecDeg
-      double precision, dimension(35)              :: Adim
+      double precision, dimension(40)              :: Adim
       logical, dimension(25)                       :: OptVar
       
       integer                                      :: nbElTag
@@ -299,7 +303,8 @@
      &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
      &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm,  
-     &  EMExtForce, EMMixed, EMRegul, EMeps, Turbulence, TurbViscModel, 
+     &  EMExtForce, EMMixed, EMRegul, EMeps, Darcy, PMElType, 
+     &  PMExtForce, Turbulence, TurbViscModel, 
      &  TurbViscCS, TurbViscDelta, Unsteady, TimeScheme, maxTimeStep, 
      &  order, adapt, dtMax, dtMin, dtRtol, dtAtol, solver, krylov, 
      &  pkrylov, LPrecond, LPType, RPrecond, RPType, reordering, Maxfil, 
@@ -341,7 +346,7 @@
      &  (
      &  NLS%ED, Stokes, FDElType, FDViscoel, FDVEDG, Heat, HTElType, 
      &  Transport, TRDG, TRnbFluid, TRElType, Maxwell, EMElType, 
-     &  EMMixed, err
+     &  EMMixed, Darcy, PMElType, err
      &  )
       if(err /= 0) stop
       
@@ -358,7 +363,9 @@
       endif
 
       NLS%DG = .false.
-      if(TRDG .or. FDVEDG) NLS%DG = .true.
+      if(FDViscoel .or. Transport)then 
+        if(TRDG .or. FDVEDG) NLS%DG = .true.
+      endif 
 
       call meshInitialize(NLS%MD, NLS%ED, NLS%QD, NLS%DG, err)
       if(err /= 0) stop
@@ -463,6 +470,8 @@
      &  
      &  Maxwell, 
      &  EMOhm, EMExtForce, EMMixed, EMRegul, EMeps,
+     &
+     &  Darcy, PMExtForce, 
      &  
      &  Unsteady, Turbulence, TurbViscModel, TurbViscCS, TurbViscDelta, 
      &  Adim, OptVar, PrecDeg, ProjDim, err
@@ -496,7 +505,8 @@
       NLS%DGResTol       = DGResTol 
       NLS%DGMaxIter      = DGMaxIter
       NLS%Galerkin       = .false.
-      if(Stokes .or. Heat .or. TRSUPG) NLS%Galerkin = .true.
+      if(Stokes .or. Heat .or. TRSUPG .or. Darcy .or. Maxwell)
+     &                 NLS%Galerkin = .true.
       NLS%nbElement = getMeshNbElement(NLS%MD, err)
       if(err==0) allocate(NLS%DGElCheck(NLS%nbElement), stat=err)
       if(err==0) allocate(NLS%DGElRenum(NLS%nbElement), stat=err)
@@ -560,12 +570,12 @@
      &  HTConvection, HTViscDiss, HTJoule, HTExtForce, Transport, 
      &  TRElType, TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, 
      &  TReps, TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, 
-     &  EMOhm, EMExtForce, EMMixed, EMRegul, EMeps, Turbulence,  
-     &  TurbViscModel, Unsteady, TimeScheme, maxTimeStep, order,  
-     &  adapt, dtMax, dtMin, dtRtol, dtAtol, solver, krylov, pkrylov, 
-     &  LPrecond, LPType, RPrecond, RPType, reordering, Maxfil, maxtol, 
-     &  atol, MaxPicard, MaxNewton, SolTol, ResTol, DGSolTol, DGResTol, 
-     &  DGmaxIter, PrecDeg, Adim, OptVar, err
+     &  EMOhm, EMExtForce, EMMixed, EMRegul, EMeps, Darcy, PMElType,
+     &  PMExtForce, Turbulence, TurbViscModel, Unsteady, TimeScheme, 
+     &  maxTimeStep, order, adapt, dtMax, dtMin, dtRtol, dtAtol, solver,  
+     &  krylov, pkrylov, LPrecond, LPType, RPrecond, RPType, reordering,
+     &  Maxfil, maxtol, atol, MaxPicard, MaxNewton, SolTol, ResTol,
+     &  DGSolTol, DGResTol, DGmaxIter, PrecDeg, Adim, OptVar, err
      &  )
      
       write(IOS_STDOUT,'(a)') 
@@ -728,7 +738,7 @@
          return
       endif
 
-! LANMXEENT DE LA SIMULATION
+! LANCEMENT DE LA SIMULATION
       write(IOS_STDOUT,'(a)')
      &   ' ___________________________________________________________ '
       write(IOS_STDOUT,'(a)') 
@@ -939,6 +949,7 @@
       character(len=CST_BUFFLEN)                :: from
       character(len=CST_BUFFLEN)                :: message
       integer                                   :: a
+      integer                                   :: i
       
       double precision, parameter               :: P = 2.0d0
 ! FONCTION(S)
@@ -1081,7 +1092,6 @@
               call cpu_time(time=ti)
             
               call DZEROS(NLS%nbDOF, NLS%dSol)
-
               call LinSolve
      &        (
      &        NLS%AMat, NLS%PMat, NLS%dSOL, NLS%RHS, NLS%aTol,
@@ -1500,7 +1510,6 @@
      &  NLS%RESTART, err
      &  )
      
-     
       if(NLS%RESTART)then 
         call setTimeStep(NLS%TSD, dt, err)
       endif 
@@ -1655,7 +1664,7 @@
       message = ''
 
 ! ANALYSE DE CONVERGENCE 
-      call computeError(NLS%MP, NLS%SOL(1)%DP, err) ! 
+!       call computeError(NLS%MP, NLS%SOL(1)%DP, err) ! debug
       
       call WriteSolution
      &   (
@@ -1747,6 +1756,13 @@
                   SOLNRMP    = 0.0d0
                   ResNRMP  = 0.0d0
 
+
+! MIS-A-JOUR DE LA DERIVEE EN TEMPS
+         if(NLS%unsteady) call TimeSchemeDiff
+     &                  (
+     &                  NLS%TSD, NLS%SOL, dSOLdt, SOLcj, err
+     &                  )
+
          do k = 1, nbElement
 
 ! VERIFICATION RENUMEROTATION
@@ -1756,7 +1772,7 @@
      &               NLS%DGElCheck, NLS%DGElRenum, err
      &            )
             e = NLS%DGElRenum(k)
-     
+
 ! ASSEMBLAGE ET RESOLUTION DES SYSTEMES ELEMENTAIRES 
             call DGElSolveur
      &           (
@@ -1779,11 +1795,11 @@
 
 
 
-! MIS-A-JOUR DE LA DERIVEE EN TEMPS
-         if(NLS%unsteady) call TimeSchemeDiff
-     &                  (
-     &                  NLS%TSD, NLS%SOL, dSOLdt, SOLcj, err
-     &                  )
+! ! MIS-A-JOUR DE LA DERIVEE EN TEMPS
+!          if(NLS%unsteady) call TimeSchemeDiff
+!      &                  (
+!      &                  NLS%TSD, NLS%SOL, dSOLdt, SOLcj, err
+!      &                  )
 
 
 

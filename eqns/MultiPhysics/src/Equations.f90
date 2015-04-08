@@ -102,7 +102,7 @@
 ! CONSTRUCTION DE LA MATRICE ELEMENTAIRE DU PROBLEME DE NAVIER-Stokes
 ! LE TERME TRANSITOIRE
       if(unsteady) then
-         call FDMassU
+         call FDTimeMassU
      &   (
      &   RW, ED, dUdt, PhiU, nbPhiU, Cj, FDrhok, Adim(1), nbQuad, 
      &   Weight, jac, buildmat, diff, elMat, elRHS, err
