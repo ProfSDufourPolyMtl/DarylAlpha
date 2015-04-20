@@ -341,10 +341,7 @@
             Psi(k,3) = Psi(k,3)+ Phi(l)*(GradPhi(m,1)*GradPhi(n,2)
      &                                 - GradPhi(m,2)*GradPhi(n,1))
          enddo 
-!     MULTIPLIE PAR DEUX CAR C EST UN TETRAEDRE ET ON VEUT QUE 
-!     L'INTEGRALE DE PSI_alpha * NORMAL UNITAIRE = 1 SUR LA FACE alpha
-!          Psi(k,1:3) = Psi(k,1:3)*2.0d0
-!*sigF(k)!faceArea(k)
+
       enddo      
       
       err = OK()
@@ -353,47 +350,6 @@
 !======================================================================!
 !                                                                      !
 !======================================================================!
-!       subroutine RAVTHOM1(x, Psi, err)
-!       implicit none 
-! ! ARGUMENTS
-!       double precision, dimension(:), intent(in)      :: x
-!       double precision, dimension(:,:), intent(out)   :: Psi
-!       integer, intent(out)                            :: err
-      
-! ! VARIABLES 
-!       integer                                   :: i
-!       integer                                   :: j
-!       integer                                   :: k
-!       integer                                   :: l
-!       integer                                   :: m
-!       integer                                   :: n
-      
-!       character(len=CST_BUFFLEN)                :: from    = ''
-!       character(len=CST_BUFFLEN)                :: message = ''
-      
-! ! CONSTRUCTION DE L'INTERPOLANT
-!       Psi(1,1) = x(1)
-!       Psi(1,2) = x(2)
-!       Psi(1,3) = x(3)-1.0d0
-
-!       Psi(2,1) = x(1)
-!       Psi(2,2) = x(2)-1.0d0
-!       Psi(2,3) = x(3)
-
-!       Psi(3,1) = x(1)-1.0d0 
-!       Psi(3,2) = x(2)
-!       Psi(3,3) = x(3)
-
-!       Psi(4,1) = x(1)
-!       Psi(4,2) = x(2)
-!       Psi(4,3) = x(3)    
-      
-!       err = OK()
-!       return 
-!       end subroutine RAVTHOM1
-! !======================================================================!
-! !                                                                      !
-! !======================================================================!
       subroutine RAVTHOM1Grad(Phi, GradPhi, GradPsi, err)
       implicit none 
 ! ARGUMENTS
@@ -461,8 +417,6 @@
      
      
          enddo 
-!          GradPsi(k,1:3,1:3) = GradPsi(k,1:3,1:3) *2.0d0
-!faceArea(k)
       enddo            
       err = OK()
       return 
@@ -470,55 +424,6 @@
 !======================================================================!
 !                                                                      !
 !======================================================================!
-!       subroutine RAVTHOM1Grad(x, GradPsi, err)
-!       implicit none 
-! ! ARGUMENTS
-!       double precision, dimension(:), intent(in)      :: x
-!       double precision, dimension(:,:,:), intent(out) :: GradPsi
-!       integer, intent(out)                            :: err
-      
-! ! VARIABLES 
-!       integer                                   :: i
-!       integer                                   :: j
-!       integer                                   :: k
-!       integer                                   :: l
-!       integer                                   :: m
-!       integer                                   :: n
-      
-!       character(len=CST_BUFFLEN)                :: from    = ''
-!       character(len=CST_BUFFLEN)                :: message = ''
-      
-! ! CONSTRUCTION DE L'INTERPOLANT
-!       do k = 1, 4
-!         do j = 1, 3
-!           GradPsi(k,j,1) = 0.0d0 
-!           GradPsi(k,j,2) = 0.0d0 
-!           GradPsi(k,j,3) = 0.0d0 
-!         enddo
-!       enddo
-
-!       GradPsi(1,1,1) = 1.0d0 
-!       GradPsi(1,2,2) = 1.0d0 
-!       GradPsi(1,3,3) = 1.0d0
-
-!       GradPsi(2,1,1) = 1.0d0 
-!       GradPsi(2,2,2) = 1.0d0 
-!       GradPsi(2,3,3) = 1.0d0
-
-!       GradPsi(3,1,1) = 1.0d0 
-!       GradPsi(3,2,2) = 1.0d0 
-!       GradPsi(3,3,3) = 1.0d0
-
-!       GradPsi(4,1,1) = 1.0d0 
-!       GradPsi(4,2,2) = 1.0d0 
-!       GradPsi(4,3,3) = 1.0d0
-
-!       err = OK()
-!       return 
-!       end subroutine RAVTHOM1Grad      
-! !======================================================================!
-! !                                                                      !
-! !======================================================================!
       integer function getNbPsi(PsiType, err)
       implicit none 
 ! ARGUMENT(S)
@@ -1060,149 +965,6 @@
 !======================================================================!
 !                                                                      !
 !======================================================================!
-!       subroutine evalBkVI(VI, Bk, jac, efSign, err)
-!       implicit none 
-! ! ARGUMENTS
-!       type(VectInterp), intent(inout)                       :: VI
-!       double precision, dimension(:,:)                      :: Bk
-!       double precision, intent(in)                          :: jac 
-!       double precision, dimension(:)                        :: efSign
-!       integer, intent(out)                                  :: err      
-
-! ! VARIABLE(S)
-!       integer                                   :: j
-!       integer                                   :: k 
-!       integer                                   :: n            = 0
-!       character(len=CST_BUFFLEN)                :: from         = ''
-!       character(len=CST_BUFFLEN)                :: message      = ''
-!       double precision, dimension(3)            :: vdum      
-      
-! ! INITIALISATION
-!       from    = 'evalBkVI'
-!       message = ''
-      
-! ! VERIFICATION
-!       if(.not. VI%INITIALIZED)then
-!          err = FAILURE()
-!          message = 'Interpolant nodal non initialise.'
-!          call WriteErrMessage(err, from, message)
-!          return
-!       endif         
-
-! ! CORPS DE LA FONCTION
-!       select case(trim(VI%PsiType))
-!       case('NEDELECI0')
-!          call evalBkNIGrad(VI%NI, Bk, err)      
-!          call getNI(VI%NI, VI%Phi, err)
-!          call getBkNIGrad(VI%NI, VI%BkGradPhi, err)      
-         
-!          do n = 1, VI%nbPoint
-!             call NEDELECI0
-!      &      (
-!      &      VI%Phi(:,n),VI%BkGradPhi(:,:,n),VI%BkPsi(:,:,n),err
-!      &      )
-!          enddo    
- 
-! ! ORIENTATION DES FONCTIONS TESTS
-!          do n = 1, 6 
-!             VI%BkPsi(n,:,:) = VI%BkPsi(n,:,:)*efSign(n)
-!          enddo 
-         
-!       case('RAVTHOM1')        
-!          do n = 1, VI%nbPoint
-!             do k = 1, 4
-!               do j = 1, 3
-!                 VI%BkPsi(k,j,n) = Bk(j,1)*VI%Psi(k,1,n) + 
-!      &                   Bk(j,2)*VI%Psi(k,2,n) + Bk(j,3)*VI%Psi(k,3,n)  
-!                 VI%BkPsi(k,j,n)=VI%BkPsi(k,j,n)/jac
-!               enddo
-!             enddo 
-!          enddo    
-
-! ! ORIENTATION DES FONCTIONS TESTS
-!          do n = 1, 4 
-!            VI%BkPsi(n,:,:) = VI%BkPsi(n,:,:)*efSign(n)
-!          enddo   
-   
-!       case default
-!          err = INVALID_ARG_ERR()
-!          call WriteErrMessage(err, 'evalBkVI')
-!          return
-!       end select      
-      
-!       err = OK()
-!       return
-!       end subroutine evalBkVI  
-! !======================================================================!
-! !                                                                      !
-! !======================================================================!
-!       subroutine evalBkVIGrad(VI, Bk, jac, efSign, err)
-!       implicit none 
-! ! ARGUMENTS
-!       type(VectInterp), intent(inout)                       :: VI
-!       double precision, dimension(:,:)                      :: Bk
-!       double precision, intent(in)                          :: jac 
-!       double precision, dimension(:)                        :: efSign
-!       integer, intent(out)                                  :: err      
-
-! ! VARIABLE(S)
-!       integer                                   :: n            = 0
-!       character(len=CST_BUFFLEN)                :: from         = ''
-!       character(len=CST_BUFFLEN)                :: message      = ''
-      
-! ! INITIALISATION
-!       from    = 'evalBkNIGrad'
-!       message = ''
-      
-! ! VERIFICATION
-!       if(.not. VI%INITIALIZED)then
-!          err = FAILURE()
-!          message = 'Interpolant nodal non initialise.'
-!          call WriteErrMessage(err, from, message)
-!          return
-!       endif         
-
-! ! CORPS DE LA FONCTION
-!       select case(trim(VI%PsiType))
-!       case('NEDELECI0')
-!          call evalBkNIGrad(VI%NI, Bk, err)
-!          call getNI(VI%NI, VI%Phi, err)
-!          call getBkNIGrad(VI%NI, VI%BkGradPhi, err)   
-      
-!          do n = 1, VI%nbPoint
-!             call NEDELECI0Grad
-!      &      (
-!      &      VI%Phi(:,n),VI%BkGradPhi(:,:,n),VI%BkGradPsi(:,:,:,n),err
-!      &      )
-!          enddo 
-
-! ! ORIENTATION DES FONCTIONS TESTS
-!          do n = 1, 6 
-!             VI%BkGradPsi(n,:,:,:) = VI%BkGradPsi(n,:,:,:)*efSign(n)
-!          enddo    
-         
-!       case('RAVTHOM1')      
-!          do n = 1, VI%nbPoint
-!             VI%BkGradPsi(:,:,:,n) = VI%GradPsi(:,:,:,n)/jac
-!          enddo 
-         
-! ! ORIENTATION DES FONCTIONS TESTS
-!          do n = 1, 4 
-!            VI%BkGradPsi(n,:,:,:) = VI%BkGradPsi(n,:,:,:)*efSign(n)
-!          enddo    
-  
-!       case default
-!          err = INVALID_ARG_ERR()
-!          call WriteErrMessage(err, 'evalBkVIGrad')
-!          return
-!       end select
-      
-!       err = OK()
-!       return
-!       end subroutine evalBkVIGrad
-!======================================================================!
-!                                                                      !
-!======================================================================!
       subroutine evalBkVICurl(VI, Bk, efSign, err)
       implicit none 
 ! ARGUMENTS
@@ -1355,73 +1117,6 @@
 !======================================================================!
 !                                                                      !
 !======================================================================!
-!       subroutine evalVI(VI, Point, nbPoint, err)
-!       implicit none 
-! ! ARGUMENT(S)     
-!       type(VectInterp), intent(inout)                       :: VI
-!       double precision, dimension(:,:), intent(in)          :: Point
-!       integer, intent(in)                                   :: nbPoint
-!       integer, intent(out)                                  :: err 
-      
-! ! VARIABLE
-!       integer                                   :: n            = 0
-!       character(len=CST_BUFFLEN)                :: from         = ''
-!       character(len=CST_BUFFLEN)                :: message      = ''
-      
-! ! INITIALISATION
-!       from    = 'evalVI'
-!       message = ''
-      
-! ! VERIFICATION
-!       if(.not. VI%INITIALIZED)then
-!          err = FAILURE()
-!          message = 'Interpolant nodal non itialise.'
-!          call WriteErrMessage(err, from, message)
-!          return
-!       endif  
-      
-!       if(nbPoint > VI%nbPoint .or. nbPoint < 1)then
-!          err = RANGE_ERR()
-!          message = 'Depassement de la capacite'
-!          call WriteErrMessage(err, from, message)
-!          return
-!       endif
-
-! ! AIGUILLAGE VERS LA BONNE FONCTION D'INTERPOLATION
-!       select case(trim(VI%PsiType))
-!       case('NEDELECI0')
-!          call evalNI(VI%NI, Point, nbPoint, err)
-!          call evalNIGrad(VI%NI, Point, nbPoint, err)         
-!          call getNI(VI%NI, VI%Phi, err)
-!          call getNIGrad(VI%NI, VI%GradPhi, err)
-         
-!          do n = 1, nbPoint
-!             call NEDELECI0
-!      &      (
-!      &      VI%Phi(:,n),VI%GradPhi(:,:,n),VI%Psi(:,:,n),err
-!      &      )
-!          enddo
-         
-!       case('RAVTHOM1')
-!          do n = 1, nbPoint
-!             call RAVTHOM1
-!      &      (
-!      &      Point(:,n),VI%Psi(:,:,n),err
-!      &      )
-!          enddo         
-         
-!       case default
-!          err = INVALID_ARG_ERR()
-!          call WriteErrMessage(err, 'evalVI')
-!          return
-!       end select
-
-!       err = OK()
-!       return
-!       end subroutine evalVI
-! !======================================================================!
-! !                                                                      !
-! !======================================================================!
       subroutine evalVIGrad(VI, Point, nbPoint, err)
       implicit none 
 ! ARGUMENT(S)     
@@ -1495,75 +1190,6 @@
 !======================================================================!
 !                                                                      !
 !======================================================================!
-!       subroutine evalVIGrad(VI, Point, nbPoint, err)
-!       implicit none 
-! ! ARGUMENT(S)     
-!       type(VectInterp), intent(inout)                         :: VI
-!       double precision, dimension(:,:), intent(in)            :: Point
-!       integer, intent(in)                                     :: nbPoint
-!       integer, intent(out)                                    :: err 
-
-! ! VARIABLE
-!       integer                                   :: n
-!       character(len=CST_BUFFLEN)                :: from         = ''
-!       character(len=CST_BUFFLEN)                :: message      = ''
-      
-! ! INITIALISATION
-!       from    = 'evalVIGrad'
-!       message = ''
-      
-! ! VERIFICATION
-!       if(.not. VI%INITIALIZED)then
-!          err = FAILURE()
-!          message = 'Interpolant nodal non itialise.'
-!          call WriteErrMessage(err, from, message)
-!          return
-!       endif  
-      
-!       if(nbPoint > VI%nbPoint .or. nbPoint < 1)then
-!          err = RANGE_ERR()
-!          message = 'Depassement de la capacite'
-!          call WriteErrMessage(err, from, message)
-!          return
-!       endif
-
-! ! AIGUILLAGE VERS LA BONNE FONCTION D'INTERPOLATION
-!       select case(trim(VI%PsiType))
-!       case('NEDELECI0')
-!          call evalNI(VI%NI, Point, nbPoint, err)
-!          call evalNIGrad(VI%NI, Point, nbPoint, err)
-!          call getNI(VI%NI, VI%Phi, err)
-!          call getNIGrad(VI%NI, VI%GradPhi, err)
-         
-!          do n = 1, nbPoint
-!             call NEDELECI0Grad
-!      &      (
-!      &      VI%Phi(:,n),VI%GradPhi(:,:,n),VI%GradPsi(:,:,:,n),err
-!      &      )
-!          enddo
- 
-!       case('RAVTHOM1')
-         
-!          do n = 1, nbPoint
-!             call RAVTHOM1Grad
-!      &      (
-!      &      Point(:,n),VI%GradPsi(:,:,:,n),err
-!      &      )
-!          enddo 
-
-!       case default
-!          err = INVALID_ARG_ERR()
-!          call WriteErrMessage(err, 'evalVIGrad')
-!          return
-!       end select
-
-
-!       err = OK()
-!       return
-!       end subroutine evalVIGrad
-! !======================================================================!
-! !                                                                      !
-! !======================================================================!
       subroutine evalVICurl(VI, Point, nbPoint, err)
       implicit none 
 ! ARGUMENT(S)     

@@ -10,7 +10,7 @@
       use UserDefineMod
       implicit none
 !----------------------------------------------------------------------!
-!                 VARIABLES, COTANTES ET STRUCTURES                  !
+!                 VARIABLES, CONSTANTES ET STRUCTURES                  !
 !----------------------------------------------------------------------!
 
 

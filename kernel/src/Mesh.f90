@@ -67,8 +67,6 @@
 ! TABLE DE FLUX
       type(FluxTable)                           :: FT            
 
-! TABLE POUR LES RAVIART-THOMAS           
-      integer, dimension(:,:), pointer          :: FaceDDl2El   =>NULL()
 ! TABLE DES TAGS POUR LES FACES
       integer, dimension(:,:), pointer          :: TagFace      =>NULL()
 
@@ -321,6 +319,8 @@
          MD%Var(ID)%nbKnown    = 0
          MD%Var(ID)%disc = .false.         
          MD%Var(ID)%vect = .false.
+         MD%Var(ID)%EdgeVect = .false.
+         MD%Var(ID)%FaceVect = .false.
       enddo
       
       deallocate(MD%Var)
@@ -800,8 +800,6 @@
 
       if(associated(MD%TagFace)) deallocate(MD%TagFace)
       
-      if(associated(MD%FaceDDl2El)) deallocate(MD%FaceDDl2El)
-
       MD%nbOptDOF       = 0
       MD%nbOpt          = 0
       
@@ -5956,7 +5954,7 @@
 !  RECUPERE LES TABLES SUR L ELEMENT DE REFERENCE
       call getElFaceGraph(ED, elFaceGraph, err)
       call getElEdgeGraph(ED, elEdgeGraph, err)
-
+         write(6,*) MD%nbElement
 ! CONSTRUCTION DES NUMEROTATIONS POUR LES FACES
       do i = 1, MD%nbElement
 

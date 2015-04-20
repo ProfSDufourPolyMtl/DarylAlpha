@@ -73,8 +73,8 @@ def DarylTestMain():
 	TREquation    = ['problem'  ,  'problem'    , 'problem'  , 'problem'   ,'problem'        , 'problem'    , 'problem']
 
 	
-	MXProblem     = ['ampere' , 'ampere_current']
-	MXEquation    = ['problem', 'problem'   ]
+	MXProblem     = ['maxwell', 'ampere' , 'ampere_current']
+	MXEquation    = ['problem', 'problem', 'problem'   ]
 
 	DCProblem     = ['darcy']
 	DCEquation    = ['problem']
