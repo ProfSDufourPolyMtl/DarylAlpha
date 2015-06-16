@@ -135,6 +135,37 @@
 !======================================================================!
 !                                                                      !
 !======================================================================!
+      subroutine Neumann(var, x, t, CN, tag, flag)
+      implicit none 
+! ARGUMENT(S)
+      character(len=*)                             :: var
+      double precision, dimension(3),intent(in)    :: x
+      double precision, intent(in)                 :: t
+      double precision, intent(out)                :: CN
+      integer, intent(in)                          :: tag
+      integer                                      :: flag
+
+! NOTES:
+! 1) LA DEPENDANCE EN TEMPS N'EST PAS IMPLEMENTEE
+! 2) LES CONDITIONS NE SONT APPLICABLES QUE SUR L'EQUATION DE CHALEUR POUR L'INSTANT
+!    EN UTILISANT var = 'T' (S'INSPIRER DES COND DE DIRICHLET)
+! 3) ATTENTION A NE PAS IMPOSER UNE CONDITION DE NEUMANN AU MEME ENDROIT
+!    QU'UNE CONDITION DE DIRICHLET (PAS DE USER DAMAGE CONTROL ENCORE...)
+! 4) ICI LE FLAG PERMET D'IDENTIFIER LA PRESENCE D'UNE CONDITION.
+!    0 => PAS DE CONDITION IMPOSEE SUR CETTE SURFACE.
+!    1 => UNE CONDITION EST IMPOSEE SUR CETTE SURFACE.
+! 5) POUR L'ADIM, LE MEME COEF QUE POUR LE TERME DE DIFFUSION EST UTILISE. 
+!    DONC, ON DOIT ECRIRE LA CONDITION AVEC LES MEME UNITES QUE LE TERME DE DIFFUSION
+
+! INITIALISATION DES FLAGS
+      CN = 0.0d0
+      flag = 0
+      
+      return
+      end subroutine Neumann
+!======================================================================!
+!                                                                      !
+!======================================================================!
       subroutine VectDirichlet(var, tag, x, t, flag, VD)
       implicit none 
 ! ARGUMENT(S)

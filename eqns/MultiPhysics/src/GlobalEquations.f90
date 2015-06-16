@@ -3557,6 +3557,179 @@
 !======================================================================!
 !                                                                      !
 !======================================================================!
+      subroutine NeumannAssembly
+     &  (
+     &  SD, FD, HT, time, SOL, buildMat, PERM, AMat, PMat, RHS, err
+     &  )
+      implicit none 
+! ARGUMENT(S)
+      type(SharedData), intent(inout)              :: SD
+      type(FluidDynData), intent(inout)            :: FD
+      type(HeatData), intent(inout)                :: HT
+      double precision, intent(in)                 :: time
+      double precision, dimension(:), intent(in)   :: SOL
+      logical, intent(in)                          :: buildMat
+      integer, dimension(:), intent(in)            :: PERM
+      type(Matrix), intent(inout)                  :: AMat
+      type(Matrix), intent(inout)                  :: PMat      
+      double precision, dimension(:), intent(inout):: RHS
+      integer, intent(out)                         :: err
+
+! VARIABLES
+      integer                                   :: nbSurfEl     = 0
+      integer                                   :: i            = 0
+      integer                                   :: j            = 0
+      integer                                   :: e            = 0
+      integer                                   :: k            = 0
+      integer                                   :: m            = 0
+      integer                                   :: n            = 0
+      integer                                   :: numi         = 0
+      integer                                   :: elnbCN       = 0
+
+      integer                                   :: AMatDim     = 0
+      integer                                   :: ELDOF       = 0
+
+      integer, dimension(5)                     :: QData       = 0
+      
+      integer, dimension(:,:), pointer          :: SurfElTag   => NULL()
+
+      double precision, dimension(:,:), pointer :: PhiT        => NULL()
+      double precision, dimension(:,:), pointer :: Coord       => NULL()
+      double precision, dimension(:,:), pointer :: Quad2D3D    => NULL()
+      double precision, dimension(:,:), pointer :: Quad2D3DK   => NULL()
+      double precision, dimension(:), pointer   :: VarSec      => NULL()
+      integer, dimension(:),          pointer   :: CNflag      => NULL()
+      double precision                          :: CondNat   
+      double precision, dimension(3,3)          :: triaVert
+      double precision, dimension(3,4)          :: tetraVert
+      double precision                          :: AreaJac
+      character(len=16)                         :: TPhiType
+      integer                                   :: nbPhiT
+      integer                                   :: tag
+      integer                                   :: flag
+      integer                                   :: TOffset      = 0
+      integer                                   :: FINDEX       = 0
+      integer                                   :: LINDEX       = 0
+      character(len=16)                         :: var
+
+      type(NodalInterp)                         :: TNI2D
+
+            
+! ALLOCATION
+      AMatDim    = getColDim(AMat)
+      TPhiType = getNIType(HT%TNI)
+      nbSurfEl = getMeshNbSurfEl(SD%MD)
+      elnbCN = getElnbCN(SD%MD)
+      ELDOF  = getVarNBELDOF(SD%ED,'',err)
+      nbPhiT = HT%nbPhiT
+      var = 'T'
+
+      TOffset = getElVarOffset(SD%ED,'T',err)
+      FINDEX = TOffset + 1
+      LINDEX = TOffset + nbPhiT
+
+      allocate(Quad2D3D(3,SD%nbQuad2D), stat=err)
+      call newNI(TNI2D,Quad2D3D,SD%nbQuad2D,TPhiType, err) 
+
+      allocate(Quad2D3DK(3,SD%nbQuad2D), stat=err)
+      allocate(CNflag(nbSurfEl), stat=err)
+      allocate(VarSec(nbPhiT), stat=err)
+
+
+      if(err/=0)then
+         err = MEMORY_ERR()
+         call WriteErrMessage(err, 'NeumannAssembly')
+         return
+      endif
+
+! RECCUPERATION DE DONNEES DU MAILLAGE      
+      call getMeshSurfElTag(SD%MD, SurfElTag, err)
+      call getMeshCoord(SD%MD, Coord, err)
+      call GetCNflag(SD%MD,CNflag)
+
+
+      do m = 1, elnbCN
+         j = CNflag(m)
+
+! LECTURE DES DONNEES 
+         QData = SurfElTag(1:5,j)
+         triaVert(:,1) = Coord(:,QData(1))
+         triaVert(:,2) = Coord(:,QData(2))
+         triaVert(:,3) = Coord(:,QData(3))         
+         e    = QData(4)
+         tag  = QData(5)      
+
+! RECCUPERATION DES INFORMATIONS DE L'ELEMENT E
+         call getMeshElNumbr(SD%MD, e, SD%elNumbr, err)
+         call getMeshElVertex(SD%MD, e, SD%elVert, err)
+
+! PREPARATION DE L'INTEGRATION
+         tetraVert = SD%elVert(1:3,1:4)
+         AreaJac   = AreaJacobian(triaVert)
+
+! TRANSFERE DES POINTS DE GAUSS DU TRIANGLE DE REFERENCE DANS LE 
+! TETRAEDRE DE REFERENCE ET EVALUATION DES FONCTIONS TESTS EN CES 
+! POINTS.
+         call coord2DCoord3D
+     &   (
+     &   SD%Quad2D, SD%nbQuad2D, triaVert, tetraVert, Quad2D3D, err
+     &   )
+
+         call evalNI(TNI2D, Quad2D3D, SD%nbQuad2D, err)
+         call getNI(TNI2D, PhiT, err)
+
+! EVALUATION DES POINTS DE GAUSS SUR L'ELEMENT COURANT
+         call coord2CoordK
+     &   ( 
+     &   Quad2D3D, SD%nbQuad2D, SD%elVert, Quad2D3DK, err
+     &   )
+
+         VarSec = 0.0d0
+         do k = 1, SD%nbQuad2D
+            ! EVALUATION DE LA CONDITION NATURELLE AUX POINTS DE GAUSS.
+            call Neumann(var, Quad2D3DK(:,k), time, CondNat, tag, flag)
+
+            VarSec(1:nbPhiT) = VarSec(1:nbPhiT) + 
+     &                         CondNat*PhiT(1:nbPhiT,k)*SD%Weight2D(k)
+         enddo
+
+         VarSec = VarSec*AreaJac*SD%Adim(15)
+       
+! ASSEMBLAGE 
+         do n = 1, nbPhiT
+            numi  = SD%elNumbr(TOffset + n)
+              if(numi <= AMatDim)then
+                 numi = PERM(numi)
+                 RHS(numi) = RHS(numi) + VarSec(n)
+              endif
+         enddo 
+      enddo
+
+      deallocate(Quad2D3D)
+      nullify(Quad2D3D)
+
+      deallocate(Quad2D3DK)
+      nullify(Quad2D3DK)
+
+      deallocate(VarSec)
+      nullify(VarSec)
+
+      deallocate(CNflag)
+      nullify(CNflag)
+
+      nullify(CNflag)
+      nullify(Coord)
+      nullify(PhiT)
+      nullify(SurfElTag)
+
+      call delNI(TNI2D, err)
+
+      err = OK()
+      return
+      end subroutine NeumannAssembly        
+!======================================================================!
+!                                                                      !
+!======================================================================!
 
 !                     DEFINITION DES PROBLEMES                         !
 
@@ -4763,8 +4936,17 @@
      &   MP%SD, MP%FD, time, SOL, buildMat, PERM, AMat, PMat, RHS, err
      &   )
       endif
-      
-CONTRAITES DE COURRANTS
+
+! CONDITIONS DE NEUMANN
+      if(isNeumann(MP%SD%MD))then
+         call NeumannAssembly
+     &   (
+     &   MP%SD, MP%FD, MP%HT, time, SOL, buildMat, PERM, AMat, PMat, 
+     &   RHS, err
+     &   )
+      endif
+     
+!CONTRAITES DE COURRANTS
       if(isCurrent(MP%SD%MD))then
          call CurrentAssembly
      &   (

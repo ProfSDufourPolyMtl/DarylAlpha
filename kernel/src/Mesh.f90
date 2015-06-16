@@ -129,6 +129,11 @@
       integer, dimension(:), pointer            :: QData       =>NULL()
       integer, dimension(:), pointer            :: QFlag       =>NULL()
       integer                                   :: QNbUnknown  = 0
+
+! POUR L'IMPOSITION D'UNE CONDITION NATURELLE
+      logical                                   :: isNeumann   =.false.
+      integer                                   :: elnbCN      = 0
+      integer, dimension(:), pointer            :: CNflag      =>NULL()
       
 ! MULTIPLICATEURS DE LAGRANGE POUR L'IMPOSITION D'UN COURRANT
       integer                                   :: INbDOF      = 0
@@ -547,6 +552,11 @@
       if(message) write(IOS_STDOUT,'(a)') 
      &   "|       * Initialisation des conditions de debits           |"
       call DebitInitialize(MD, err)
+
+! INITIALISATION DES CONDITIONS NATURELLES
+      if(message) write(IOS_STDOUT,'(a)') 
+     &   "|       * Initialisation des conditions naturelles          |"
+      call NeumannInitialize(MD, err)
       
 ! INITIALISATION DES CONDITIONS DE COURRANT
       if(message) write(IOS_STDOUT,'(a)') 
@@ -718,6 +728,11 @@
       if(associated(MD%QFlag)) then 
          deallocate(MD%QFlag)
          nullify(MD%QFlag)
+      endif
+
+      if(associated(MD%CNflag)) then 
+         deallocate(MD%CNflag)
+         nullify(MD%CNflag)
       endif
       
       if(associated(MD%INumbr)) then 
@@ -3451,6 +3466,120 @@
       err = OK()
       return 
       end subroutine getMeshDebitFlag     
+!======================================================================!
+!                                                                      !
+!======================================================================!
+      subroutine NeumannInitialize(MD, err)
+      implicit none 
+! ARGUMENT
+      type(MeshData), intent(inout)             :: MD
+      integer, intent(out)                      :: err
+
+! VARIABLES
+      integer                                   :: i
+      double precision                          :: ddum
+      double precision, dimension(3)            :: Vdum
+
+      integer, dimension(3)                     :: vert
+      integer                                   :: tag
+      integer                                   :: flag
+      double precision, dimension(3)            :: N
+      integer                                   :: counter 
+      character(len=16)                         :: var
+
+
+! ALLOCATION
+      allocate(MD%CNflag(MD%nbSurfEL), stat=err)
+      if(err /= 0) then 
+         err = MEMORY_ERR()
+         call WriteErrMessage(err, 'NeumannInitialize')
+         stop
+      endif 
+
+
+! INITIALISATION
+      MD%isNeumann = .false.
+      counter = 0
+      flag = 0
+      MD%CNflag = 0
+      Vdum = (/0.0d0, 0.0d0, 0.0d0/)
+      var = 'T'
+
+! CALCUL DU NOMBRE DE DONNEES
+      do i = 1 , MD%nbSurfEL
+         tag       = MD%SurfElTag(5,i)
+         call Neumann(var, Vdum, 0.0d0, ddum, tag, flag)
+         if (flag == 1) then
+             !ON EXTRAIT L'EMPLACEMENT DANS SurfElTag DES ELEMENTS OU Y A UNE COND NAT  
+             !POUR LE CALCUL DES VAR SEC
+             counter = counter + 1
+             MD%CNflag(counter) = i
+         endif
+
+      enddo
+      MD%elnbCN = counter
+      MD%isNeumann = (MD%elnbCN > 0)
+
+      err = OK()
+      return
+      end subroutine NeumannInitialize
+!======================================================================!
+!                                                                      !
+!======================================================================!
+
+!AJOUT 
+
+      integer function GetMeshNbSurfEl(MD)
+      implicit none 
+! ARGUMENT
+      type(MeshData), intent(in)                :: MD
+
+      GetMeshNbSurfEl = MD%nbSurfEl
+      return
+      end function GetMeshNbSurfEl
+!======================================================================!
+!                                                                      !
+!======================================================================!
+
+!AJOUT 
+
+      logical function isNeumann(MD)
+      implicit none 
+! ARGUMENT
+      type(MeshData), intent(in)                :: MD
+
+      isNeumann = MD%isNeumann
+      return
+      end function isNeumann
+!======================================================================!
+!                                                                      !
+!======================================================================!
+
+!AJOUT
+
+      integer function getElnbCN(MD)
+      implicit none 
+! ARGUMENT
+      type(MeshData), intent(in)                :: MD
+
+      getElnbCN = MD%elnbCN
+      return
+      end function getElnbCN
+!======================================================================!
+!                                                                      !
+!======================================================================!
+
+!AJOUT
+
+      subroutine getCNflag(MD,CNflag)
+      implicit none 
+! ARGUMENT
+      type(MeshData), intent(in)                :: MD
+      integer, dimension(:)                     :: CNflag
+
+      CNflag = MD%CNflag
+      return
+      end subroutine getCNflag
 !======================================================================!
 !                                                                      !
 !======================================================================!
