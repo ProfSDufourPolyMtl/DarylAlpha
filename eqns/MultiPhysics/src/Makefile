@@ -57,7 +57,7 @@ GlobalEquations.o:./GlobalEquations.f90 ElectroMagResidu.o \
 		PorousMediaResidu.o
 	 $(F90) -c $(FFLAGS) ./GlobalEquations.f90 $(FINCLUDE)
 	 
-HeatResidu.o:./HeatResidu.f90
+HeatResidu.o:./HeatResidu.f90 SUPGParameter.o
 	 $(F90) -c $(FFLAGS) ./HeatResidu.f90 $(FINCLUDE)
 	 
 LocalEquations.o:./LocalEquations.f90 ElectroMagResidu.o \

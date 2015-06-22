@@ -190,6 +190,7 @@
       logical                                      :: HTViscDiss
       logical                                      :: HTJoule
       logical                                      :: HTExtForce
+      logical                                      :: HTSUPG
       
       logical                                      :: Transport
       character(len=8)                             :: TRElType
@@ -300,7 +301,7 @@
      &  FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce,
      &  FDVESUPG, FDVEDG, DVESSParam, Heat, HTElType, HTConvection,
-     &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
+     &  HTViscDiss, HTJoule, HTExtForce, HTSUPG, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
      &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm,  
      &  EMExtForce, EMMixed, EMRegul, EMeps, Darcy, PMElType, 
@@ -462,7 +463,7 @@
      &  FDVESUPG, FDVEDG, DVESSParam, FDViscoelModel, 
      &  
      &  Heat, 
-     &  HTConvection, HTViscDiss, HTJoule, HTExtForce, 
+     &  HTConvection, HTViscDiss, HTJoule, HTExtForce, HTSUPG, 
      &  
      &  Transport,
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps,  
@@ -567,7 +568,8 @@
      &  FDViscoelModel, FDViscoelForm, FDGravity, FDBoussinesq, 
      &  FDBoussRefTemp, FDCentrifugal,  
      &  FDCoriolis, FDCapForce, FDLorentz, FDExtForce, Heat, HTElType, 
-     &  HTConvection, HTViscDiss, HTJoule, HTExtForce, Transport, 
+     &  HTConvection, HTViscDiss, HTJoule, HTExtForce, HTSUPG, 
+     &  Transport, 
      &  TRElType, TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, 
      &  TReps, TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, 
      &  EMOhm, EMExtForce, EMMixed, EMRegul, EMeps, Darcy, PMElType,
@@ -1664,7 +1666,7 @@
       message = ''
 
 ! ANALYSE DE CONVERGENCE 
-!       call computeError(NLS%MP, NLS%SOL(1)%DP, err) ! debug
+       !call computeError(NLS%MP, NLS%SOL(1)%DP, err) ! debug
       
       call WriteSolution
      &   (

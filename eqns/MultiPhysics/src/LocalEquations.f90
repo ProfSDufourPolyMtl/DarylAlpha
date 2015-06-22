@@ -442,21 +442,23 @@
 !======================================================================!      
       subroutine Heat
      &   (
-     &   RW, ED, T, dTdt, PhiT, BkGradPhiT, nbPhiT, GradTk, PhiU, 
-     &   BkGradPhiU, nbPhiU,  Uk, GammaUk, BkCurlPsiH, nbPsiH, CurlHk,  
-     &   FDrhok, FDmuk, dFDmuk, HTCvk, HTCkk, HTaTk, dHTaTk, 
-     &   convectionT, unsteady, Cj, time, ViscDiss, Joule, EMrhok, 
-     &   dEMrhok, ExtForce, Forcek, DForcek, Adim, nbQuad, Weight, jac, 
-     &   buildmat, diff, elMat, elRHS, err
+     &   RW, ED, UNI, T, dTdt, PhiT, BkGradPhiT, BkHesPhiT, nbPhiT, 
+     &   GradTk, PhiU, BkGradPhiU, nbPhiU,  Uk, GammaUk, BkCurlPsiH, 
+     &   nbPsiH, CurlHk,  FDrhok, FDmuk, dFDmuk, HTCvk, HTCkk, HTaTk, 
+     &   dHTaTk, dTkdt, convectionT, unsteady, Cj, time, ViscDiss, 
+     &   Joule, EMrhok, dEMrhok, SUPG, ExtForce, Forcek, DForcek, Adim,
+     &   nbQuad, Weight, jac, buildmat, diff, elDim, elMat, elRHS, err
      &   )
       implicit none 
 ! ARGUMENTS
       type(HTResiduWorkspace), intent(inout)          :: RW
       type(ElementData), intent(in)                   :: ED
+      type(NodalInterp), intent(in)                   :: UNI
       double precision, dimension(:), intent(in)      :: T
       double precision, dimension(:), intent(in)      :: dTdt
       double precision, dimension(:,:), intent(in)    :: PhiT
       double precision, dimension(:,:,:), intent(in)  :: BkGradPhiT
+      double precision, dimension(:,:,:,:), intent(in):: BkHesPhiT
       double precision, dimension(:,:), intent(in)    :: GradTk
       integer, intent(in)                             :: nbPhiT
       double precision, dimension(:,:), intent(in)    :: PhiU
@@ -474,6 +476,7 @@
       double precision, dimension(:), intent(in)      :: HTCkk
       double precision, dimension(:), intent(in)      :: HTaTk
       double precision, dimension(:,:), intent(in)    :: dHTaTk
+      double precision, dimension(:), intent(in)      :: dTkdt
       double precision, dimension(:), intent(in)      :: EMrhok
       double precision, dimension(:,:), intent(in)    :: dEMrhok
       logical, intent(in)                             :: convectionT 
@@ -482,6 +485,7 @@
       double precision, intent(in)                    :: time
       logical, intent(in)                             :: ViscDiss
       logical, intent(in)                             :: Joule
+      logical, intent(in)                             :: SUPG
       logical, intent(in)                             :: ExtForce
       double precision, dimension(:), intent(in)      :: Forcek
       double precision, dimension(:,:), intent(in)    :: DForcek
@@ -491,6 +495,7 @@
       double precision, intent(in)                    :: jac
       logical, intent(in)                             :: buildMat
       logical, intent(in)                             :: diff
+      double precision, dimension(:), intent(in)      :: elDim
       double precision, dimension(:,:), intent(inout) :: elMat
       double precision, dimension(:), intent(inout)   :: elRHS
       integer, intent(out)                            :: err   
@@ -503,6 +508,14 @@
      &   RW, ED, dTdt, PhiT, nbPhiT, FDrhok, HTCvk, Cj, Adim(13),  
      &   nbQuad, weight, jac, buildMat, diff, elMat, elRHS, err
      &   )
+         if(SUPG .and. convectionT)then
+            call HTSUPGMassT
+     &      (
+     &      RW, ED, dTdt, PhiT, PhiU, BkGradPhiT, nbPhiT, nbPhiU, 
+     &      FDrhok, HTCvk, Cj, Adim(13), nbQuad, Uk, dTkdt, weight, 
+     &      jac, buildMat, diff, elDim, elMat, elRHS, err
+     &      )
+         endif 
       endif
       
 ! LE TERME DE CONVECTION 
@@ -513,6 +526,14 @@
      &   FDrhok, HTCvk, Adim(14), nbQuad, weight, jac, buildMat, diff,  
      &   elMat, elRHS, err
      &   )
+         if(SUPG)then
+            call HTSUPGConvectionT
+     &     (
+     &     RW, ED, UNI, PhiU, nbPhiU, Uk, T, PhiT, BkGradPhiT, nbPhiT, 
+     &     GradTk, FDrhok, HTCvk, Adim(14), nbQuad, weight, jac, 
+     &     buildMat, elDim, diff, elMat, elRHS, err
+     &   )
+         endif 
       endif 
       
 ! LE TERME DE DIFFUSION
@@ -522,7 +543,14 @@
      &  HTCkk, HTaTk, dHTaTk, Adim(15), Adim(16), nbQuad, weight, jac, 
      &  buildMat, diff, elMat, elRHS, err
      &  )
-           
+      if(SUPG .and. convectionT)then 
+         call HTSUPGDiffusionT
+     &     (
+     &    RW, ED, nbPhiU, Uk, T, BkGradPhiT, BkHesPhiT, nbPhiT, GradTk, 
+     &    FDrhok, HTCvk, HTCkk, HTaTk, dHTaTk, Adim(15), Adim(16), 
+     &    nbQuad, weight, jac, buildMat, diff, elDim, elMat, elRHS, err
+     &    )
+      endif    
 ! LA DISSIPATION VISCUEUSE
       if(ViscDiss)then 
          call HTViscDiss
@@ -531,6 +559,14 @@
      &   dFDmuk, Adim(17), nbQuad, weight, jac, buildMat, diff, elMat, 
      &   elRHS, err
      &   )
+         if(SUPG .and. convectionT)then
+            call HTSUPGViscDiss
+     &      (
+     &      RW, ED, BkGradPhiU, nbPhiU, Uk, PhiT, BkGradPhiU, nbPhiT, 
+     &      GammaUk, FDmuk, dFDmuk, Adim(17), nbQuad, weight, jac, 
+     &      buildMat, diff, elDim, elMat, elRHS, err
+     &      )
+         endif 
       endif
       
 ! L'EFFET JOULE
@@ -541,6 +577,15 @@
      &   dEMrhok, Adim(18), nbQuad, weight, jac, buildMat, diff, elMat, 
      &   elRHS, err
      &   )
+         if(SUPG .and. convectionT)then
+            call HTSUPGJoule
+     &      (
+     &      RW, ED, PhiT, BkGradPhiT, nbPhiT, PhiU, nbPhiU, Uk, 
+     &      BkCurlPsiH, nbPsiH, CurlHk, EMrhok, dEMrhok, Adim(18), 
+     &      nbQuad, weight, jac, buildMat, diff, elDim, elMat, elRHS, 
+     &      err
+     &      )
+         endif
       endif
       
 ! TERME SOURCE OU DE FORCE EXTERNE
@@ -550,6 +595,14 @@
      &   RW, ED, PhiT, nbPhiT, Forcek, DForcek, Adim(19), nbQuad, 
      &   weight, jac, buildMat, diff, elMat, elRHS, err
      &   )
+         if(SUPG .and. convectionT)then 
+            call HTSUPGForce
+     &   (
+     &   RW, ED, PhiT, BkGradPhiT, nbPhiT, PhiU, Uk, nbPhiU, Forcek, 
+     &   DForcek, Adim(19), nbQuad, weight, jac, buildMat, diff, elDim, 
+     &   elMat, elRHS, err
+     &   )
+         endif
       endif
 
       err = OK()

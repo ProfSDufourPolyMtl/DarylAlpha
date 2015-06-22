@@ -282,6 +282,9 @@
       logical                                      :: ViscDiss  =.false.
       logical                                      :: Joule     =.false.
       logical                                      :: ExtForce  =.false.
+
+! STABILISATION 
+      logical                                      :: SUPG      =.false.
       
 ! ESPACE DE TRAVAIL 
       type(HTResiduWorkspace)                      :: RW
@@ -1084,7 +1087,7 @@
 !======================================================================!      
       subroutine HeatInitialize
      &  (
-     &  HT, SD, Convection, ViscDiss, Joule, ExtForce, err
+     &  HT, SD, Convection, ViscDiss, Joule, SUPG, ExtForce, err
      &  )
       implicit none 
 ! ARGUMENTS
@@ -1093,6 +1096,7 @@
       logical, intent(in)                          :: Convection
       logical, intent(in)                          :: ViscDiss
       logical, intent(in)                          :: Joule
+      logical, intent(in)                          :: SUPG
       logical, intent(in)                          :: ExtForce
       integer, intent(out)                         :: err 
            
@@ -1108,7 +1112,8 @@
       HT%Convection  = Convection
       HT%ViscDiss    = ViscDiss
       HT%Joule       = Joule
-      HT%ExtForce    = ExtForce 
+      HT%ExtForce    = ExtForce
+      HT%SUPG        = SUPG 
       
 ! ESPACE DE TRAVAIL 
       call HTResiduInitialize(HT%RW,err)
@@ -1693,7 +1698,7 @@
      &  FDVESUPG, FDVEDG, DVESSParam, FDVEModel,
      &  
      &  Heat, 
-     &  HTConvection, HTViscDiss, HTJoule, HTExtForce, 
+     &  HTConvection, HTViscDiss, HTJoule, HTExtForce, HTSUPG, 
      &  
      &  Transport,
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
@@ -1739,6 +1744,7 @@
       logical, intent(in)                          :: HTViscDiss
       logical, intent(in)                          :: HTJoule
       logical, intent(in)                          :: HTExtForce
+      logical, intent(in)                          :: HTSUPG
       
       logical, intent(in)                          :: Transport
       logical, intent(in)                          :: TRExtForce
@@ -1792,7 +1798,8 @@
 
       call HeatInitialize
      &  (
-     &  MP%HT, MP%SD, HTConvection, HTViscDiss, HTJoule, HTExtForce, err
+     &  MP%HT, MP%SD, HTConvection, HTViscDiss, HTJoule, HTSUPG, 
+     &  HTExtForce, err
      &  )
       if(err /= 0) return
 
@@ -4570,21 +4577,22 @@
         endif
 
       endif
-      
+
 ! L'EQUATION DE LA CHALEUR 
       if(SD%Heat)then 
          ldum = diff .and. SD%Stokes
          call Heat
      &   (
-     &   HT%RW, SD%ED, HT%T, HT%dTdt, HT%PhiT, HT%BkGradPhiT, HT%nbPhiT, 
-     &   HT%GradTk, FD%PhiU, FD%BkGradPhiU, FD%nbPhiU, FD%Uk, 
+     &   HT%RW, SD%ED, FD%UNI, HT%T, HT%dTdt, HT%PhiT, HT%BkGradPhiT, 
+     &   HT%BkHesPhiT, 
+     &   HT%nbPhiT, HT%GradTk, FD%PhiU, FD%BkGradPhiU, FD%nbPhiU, FD%Uk, 
      &   FD%GammaUk, EM%BkCurlPsiH, EM%nbPsiH, EM%CurlHk, FD%rhok(:,1), 
      &   FD%muk(:,1), FD%dmuk(:,:,1), HT%Cvk(:,1), HT%Ckk(:,1), 
-     &   HT%aTurbk, HT%daTurbk, HT%convection, SD%unsteady, SOLCj, time, 
-     &   HT%ViscDiss, HT%Joule, EM%rhok(:,1), EM%drhok(:,:,1), 
-     &   HT%ExtForce, HT%ExtForcek, HT%DExtForcek, SD%Adim, SD%nbQuad3D, 
-     &   SD%Weight3D, SD%absJac3D, buildmat, ldum, SD%elMat, SD%elRHS, 
-     &   err
+     &   HT%aTurbk, HT%daTurbk, HT%dTkdt, HT%convection, SD%unsteady, 
+     &   SOLCj, time, HT%ViscDiss, HT%Joule, EM%rhok(:,1), 
+     &   EM%drhok(:,:,1), HT%SUPG, HT%ExtForce, HT%ExtForcek, 
+     &   HT%DExtForcek, SD%Adim, SD%nbQuad3D, SD%Weight3D, SD%absJac3D, 
+     &   buildmat, ldum, SD%elDIM, SD%elMat, SD%elRHS, err
      &   )
       endif 
       
@@ -7736,7 +7744,7 @@
       elNbEdge   = getElNbEdge(MP%SD%ED, err)
       normU   = .true.
       normH1U = .true.
-      normH1T = .false.
+      normH1T = .true.
   ! INITIALISATION
       call DZEROS(6, NormErrTij)
       call DZEROS(6, NormErrd)
@@ -8100,53 +8108,45 @@
 
         endif
 
-!   ! POUR LA TEMPERATURE 
+   ! POUR LA TEMPERATURE 
 
-!          if(getVarDOF(MP%SD%ED,'T',err)>0)then
-!            MP%HT%nbPhiT = getNbNI(MP%HT%TNI)
-!   ! LES COEFFICIENTS 
-!            call getElVarCoef(MP%SD%ED,'T',MP%SD%elNumbr,SOL,MP%HT%T,err)
+          if(getVarDOF(MP%SD%ED,'T',err)>0)then
+            MP%HT%nbPhiT = getNbNI(MP%HT%TNI)
+   ! LES COEFFICIENTS 
+           call getElVarCoef(MP%SD%ED,'T',MP%SD%elNumbr,SOL,MP%HT%T,err)
 
-!   ! TRANSFORMATION DES INTERPOLANTS
-!            call evalBkNIGrad(MP%HT%TNI, MP%SD%Bk, err)
+   ! TRANSFORMATION DES INTERPOLANTS
+            call evalBkNIGrad(MP%HT%TNI, MP%SD%Bk, err)
 
-!   ! INTERPOLATION DE LA TEMPERATURE
-!           call InterpNI(MP%HT%TNI, MP%HT%T, MP%HT%Tk, err)
+   ! INTERPOLATION DE LA TEMPERATURE
+           call InterpNI(MP%HT%TNI, MP%HT%T, MP%HT%Tk, err)
 
-!   ! INTERPOLATION DU GRADIENT DE TEMPERATURE
-!           call InterpBkNIGrad(MP%HT%TNI, MP%HT%T, MP%HT%GradTk, err)
+   ! INTERPOLATION DU GRADIENT DE TEMPERATURE
+           call InterpBkNIGrad(MP%HT%TNI, MP%HT%T, MP%HT%GradTk, err)
 
-!           do k = 1, MP%SD%nbQuad3D
-!             TSOL = sin(MP%SD%Quad3DK(1,k)*CST_PI)* 
-!      &             sin(MP%SD%Quad3DK(2,k)*CST_PI)*
-!      &             sin(MP%SD%Quad3DK(3,k)*CST_PI)
+           do k = 1, MP%SD%nbQuad3D
+             TSOL = sin(MP%SD%Quad3DK(1,k) + MP%SD%Quad3DK(2,k))
 
-!             GradTSOL(1) = CST_PI*cos(MP%SD%Quad3DK(1,k)*CST_PI)* 
-!      &                    sin(MP%SD%Quad3DK(2,k)*CST_PI)*
-!      &                    sin(MP%SD%Quad3DK(3,k)*CST_PI)
-!             GradTSOL(2) = sin(MP%SD%Quad3DK(1,k)*CST_PI)* 
-!      &                    CST_PI*cos(MP%SD%Quad3DK(2,k)*CST_PI)*
-!      &                    sin(MP%SD%Quad3DK(3,k)*CST_PI)
-!             GradTSOL(3) = sin(MP%SD%Quad3DK(1,k)*CST_PI)* 
-!      &                    sin(MP%SD%Quad3DK(2,k)*CST_PI)*
-!      &                    CST_PI*cos(MP%SD%Quad3DK(3,k)*CST_PI)
+             GradTSOL(1) = cos(MP%SD%Quad3DK(1,k) + MP%SD%Quad3DK(2,k))
+             GradTSOL(2) = cos(MP%SD%Quad3DK(1,k) + MP%SD%Quad3DK(2,k))
+             GradTSOL(3) = 0.0d0
 
-!             normErrT = normErrT + 
-!      &              (MP%HT%Tk(k)-TSOL)**2.0d0*
-!      &              MP%SD%weight3D(k)*MP%SD%absJac3D 
+             normErrT = normErrT + 
+     &              (MP%HT%Tk(k)-TSOL)**2.0d0*
+     &              MP%SD%weight3D(k)*MP%SD%absJac3D 
 
-!             if(normH1T)then
-!               normErrT = normErrT + 
-!      &                  (
-!      &                  (MP%HT%GradTk(1,k)-GradTSOL(1))**2.0d0 + 
-!      &                  (MP%HT%GradTk(2,k)-GradTSOL(2))**2.0d0 +  
-!      &                  (MP%HT%GradTk(3,k)-GradTSOL(3))**2.0d0 
-!      &                  )*MP%SD%weight3D(k)*MP%SD%absJac3D
-!             endif
+             if(normH1T)then
+               normErrT = normErrT + 
+     &                  (
+     &                  (MP%HT%GradTk(1,k)-GradTSOL(1))**2.0d0 + 
+     &                  (MP%HT%GradTk(2,k)-GradTSOL(2))**2.0d0 +  
+     &                  (MP%HT%GradTk(3,k)-GradTSOL(3))**2.0d0 
+     &                  )*MP%SD%weight3D(k)*MP%SD%absJac3D
+             endif
 
-!           enddo
+           enddo
 
-!          endif
+          endif
 
 ! ! POUR LA PSEUDO-CONCENTRATION 
 
@@ -8356,6 +8356,10 @@
       write(6,*) ''
       write(6,*) 'NORME DES ERREURS'
 
+      if(getVarDOF(MP%SD%ED, 'T', err)>0)then      
+        normErrT = sqrt(normErrT)
+        write(6,*) 'NORME SUR T   : ', normErrT
+      endif
       if(getVarDOF(MP%SD%ED, 'F1', err)>0)then      
         normErrF = sqrt(normErrF)
         write(6,*) 'NORME L2 SUR F1   : ', normErrF

@@ -36,7 +36,7 @@
      &  FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce, VESUPG, VEDG, DVESSParam,
      &  Heat, HTElType, HTConvection,
-     &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
+     &  HTViscDiss, HTJoule, HTExtForce, HTSUPG, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
      &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm,   
      &  EMExtForce, EMMixed, EMRegul, EMeps, Darcy, PMElType, 
@@ -73,6 +73,7 @@
       logical, intent(out)                         :: HTViscDiss
       logical, intent(out)                         :: HTJoule
       logical, intent(out)                         :: HTExtForce
+      logical, intent(out)                         :: HTSUPG
       
       logical, intent(out)                         :: Transport
       character(len=*), intent(out)                :: TRElType
@@ -191,7 +192,8 @@
       read(IOS_DATA, *) HTConvection      
       read(IOS_DATA, *) HTViscDiss        
       read(IOS_DATA, *) HTJoule           
-      read(IOS_DATA, *) HTExtForce        
+      read(IOS_DATA, *) HTExtForce
+      read(IOS_DATA, *) HTSUPG        
       read(IOS_DATA, *) Adim(13)                
       read(IOS_DATA, *) Adim(14)                
       read(IOS_DATA, *) Adim(15)                
@@ -318,7 +320,7 @@
      &  FDViscoelForm, FDGravity, FDBoussinesq, FDBoussRefTemp, 
      &  FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce, Heat, HTElType, HTConvection,
-     &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
+     &  HTViscDiss, HTJoule, HTExtForce, HTSUPG, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
      &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm, 
      &  EMExtForce, EMMixed, EMRegul, EMeps, Turbulence, TurbViscModel, 
@@ -341,7 +343,7 @@
      &  FDViscoelForm, FDGravity, FDBoussinesq, FDBoussRefTemp, 
      &  FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce, Heat, HTElType, HTConvection,
-     &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
+     &  HTViscDiss, HTJoule, HTExtForce, HTSUPG, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
      &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm, 
      &  EMExtForce, EMMixed, EMRegul, EMeps, Turbulence, TurbViscModel, 
@@ -374,6 +376,7 @@
       logical, intent(in)                          :: HTViscDiss
       logical, intent(in)                          :: HTJoule
       logical, intent(in)                          :: HTExtForce
+      logical, intent(in)                          :: HTSUPG
       
       logical, intent(in)                          :: Transport
       character(len=*), intent(in)                 :: TRElType
@@ -562,7 +565,7 @@
      &  FDViscoelForm, FDGravity, FDBoussinesq, FDBoussRefTemp, 
      &  FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce, Heat, HTElType, HTConvection,
-     &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
+     &  HTViscDiss, HTJoule, HTExtForce, HTSUPG, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
      &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm, 
      &  EMExtForce, EMMixed, EMRegul, EMeps, Darcy, PMElType, 
@@ -597,6 +600,7 @@
       logical, intent(in)                          :: HTViscDiss
       logical, intent(in)                          :: HTJoule
       logical, intent(in)                          :: HTExtForce
+      logical, intent(in)                          :: HTSUPG
       
       logical, intent(in)                          :: Transport
       character(len=*), intent(in)                 :: TRElType
@@ -781,6 +785,10 @@
          on_off = Bool2Char(HTExtForce)
          write(IOS_LOG,'(a,1x,a,t61,a)')  
      &   "| Force externe de l'usager    : ", on_off,                "|"
+
+         on_off = Bool2Char(HTSUPG)
+         write(IOS_LOG,'(a,1x,a,t61,a)')  
+     &   "| SUPG                         : ", on_off,                "|"
      
      
          write(IOS_LOG,'(a)') 
