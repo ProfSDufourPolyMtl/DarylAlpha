@@ -792,7 +792,7 @@ class DarylDisplay:
 # EQUATION DE LA CHALEUR
 		HTSUPG   = []
 		StabTitle = urwid.Text( [('subtitle',"Stabilisation")])
-		self.HT_SUPG_CheckBox=urwid.CheckBox("SUPG (P1 sans cond nat)", self.HT_SUPG.upper()=='.TRUE.', False, on_state_change=self.set_HT_SUPG_event)
+		self.HT_SUPG_CheckBox=urwid.CheckBox("SUPG (P1 seulement)", self.HT_SUPG.upper()=='.TRUE.', False, on_state_change=self.set_HT_SUPG_event)
 
 # EQUATION DE TRANSPORT
 		TRSUPG   = []
