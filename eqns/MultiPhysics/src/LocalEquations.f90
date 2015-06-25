@@ -543,14 +543,7 @@
      &  HTCkk, HTaTk, dHTaTk, Adim(15), Adim(16), nbQuad, weight, jac, 
      &  buildMat, diff, elMat, elRHS, err
      &  )
-      if(SUPG .and. convectionT)then 
-         call HTSUPGDiffusionT
-     &     (
-     &    RW, ED, nbPhiU, Uk, T, BkGradPhiT, BkHesPhiT, nbPhiT, GradTk, 
-     &    FDrhok, HTCvk, HTCkk, HTaTk, dHTaTk, Adim(15), Adim(16), 
-     &    nbQuad, weight, jac, buildMat, diff, elDim, elMat, elRHS, err
-     &    )
-      endif    
+   
 ! LA DISSIPATION VISCUEUSE
       if(ViscDiss)then 
          call HTViscDiss
