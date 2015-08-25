@@ -218,6 +218,7 @@ class DarylDisplay:
 		self.A38                = dataFile.readline().replace ( "\n", "" )
 		self.A39                = dataFile.readline().replace ( "\n", "" )
 		self.A40                = dataFile.readline().replace ( "\n", "" )
+		self.PM_ChampPoro       = dataFile.readline().replace ( "\n", "" )
 
 # IMPRESSION DU FICHIER DATA
 	def printDataFile(self):
@@ -380,6 +381,7 @@ class DarylDisplay:
 		dataFile.write(self.A38.strip().upper()+'\n')
 		dataFile.write(self.A39.strip().upper()+'\n')
 		dataFile.write(self.A40.strip().upper()+'\n')
+		dataFile.write(self.PM_ChampPoro.strip().upper()+'\n')
 
 		dataFile.close()
 			
@@ -504,9 +506,13 @@ class DarylDisplay:
 		self.PM_External_CheckBox=urwid.CheckBox("   Force externe", self.PM_External.upper()=='.TRUE.', False, on_state_change=self.set_PM_External_event)
 		self.PM_External_CheckBox=urwid.AttrWrap(self.PM_External_CheckBox, 'checkbox', 'checkbox')
 		
+		self.PM_ChampPoro_CheckBox=urwid.CheckBox("  Porosite     ", self.PM_ChampPoro.upper()=='.TRUE.', False, on_state_change=self.set_PM_ChampPoro_event)
+		self.PM_ChampPoro_CheckBox=urwid.AttrWrap(self.PM_ChampPoro_CheckBox, 'checkbox', 'checkbox')
+		
 		pile5 = urwid.Pile([
 		self.PM_Darcy_CheckBox,
-		self.PM_External_CheckBox,],
+		self.PM_External_CheckBox,
+		self.PM_ChampPoro_CheckBox,],
 		focus_item=0)
 
 		output = urwid.Columns([pile1, pile2, pile3, pile4, pile5], 0, focus_column=0)
@@ -663,6 +669,12 @@ class DarylDisplay:
 			self.PM_External = '.TRUE.'
 		else:
 			self.PM_External = '.FALSE.'
+			
+	def set_PM_ChampPoro_event(self, rb, state):
+		if state:
+			self.PM_ChampPoro = '.TRUE.'
+		else:
+			self.PM_ChampPoro = '.FALSE.'
 			
 #======================================================================#
 	def Elements_Settings(self):
@@ -1929,6 +1941,7 @@ class DarylDisplay:
 		self.A38                = '1.0d0'
 		self.A39                = '1.0d0'
 		self.A40                = '1.0d0'
+		self.PM_ChampPoro       = '.FALSE.'
 		
 		
 #======================================================================#

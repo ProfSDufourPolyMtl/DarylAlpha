@@ -504,6 +504,7 @@
       call ReadNode(MD, err)
       if(err /= OK()) return
 
+  
 ! ON S'ARRANGE POUR QUE TOUS LES JACOBIENS SOIENT POSITIFS
 ! CALCUL DES JACOBIENS ET COMMUTATION DE 2 NOEUDS SI NECESSAIRE
 ! POUR EN ASSURER LA POSITIVITE.  IL EST IMPORTANT DE FAIRE 
@@ -6083,7 +6084,7 @@
 !  RECUPERE LES TABLES SUR L ELEMENT DE REFERENCE
       call getElFaceGraph(ED, elFaceGraph, err)
       call getElEdgeGraph(ED, elEdgeGraph, err)
-         write(6,*) MD%nbElement
+
 ! CONSTRUCTION DES NUMEROTATIONS POUR LES FACES
       do i = 1, MD%nbElement
 
@@ -6497,5 +6498,45 @@
       end function getMeshVarNbKnown
 !======================================================================!
 !                                                                      !
-!======================================================================!                                                         !
+!======================================================================!    
+      subroutine ReadPorositeField(Porosite, nbGeoNode, err)
+      implicit none 
+! ARGUMENT(S)
+      double precision, dimension(:), intent(inout)    :: Porosite
+      integer, intent(in)                              :: nbGeoNode
+      integer, intent(out)                             :: err 
+
+! VARIABLE(S)
+      integer                                          :: idum
+      double precision, dimension(3)                   :: ddum 
+      character(len=CST_BUFFLEN)                       :: from 
+      character(len=CST_BUFFLEN)                       :: message 
+     
+      from    = 'ReadPorositeField'
+      message = ''
+
+! OUVERTURE DU FICHIER 
+      open(unit=IOS_POR, file=IOS_PORFILE, action='read')
+
+! RECHERCHE ET ACQUISITION DE LA DIMENSION ET DU NOMBRE D'ELEMENT
+      rewind(IOS_POR)
+      read(IOS_POR,*) idum
+      if(idum/=nbGeoNode)then 
+         err = RANGE_ERR()
+         message = 
+     &  'INCOMPATIBILITE ENTRE LE MESH ET LE CHAMP DE POROSITE'
+         call WriteErrMessage(err, from, message)
+         return
+      endif 
+      
+      do idum = 1, nbGeoNode
+         read(IOS_POR,*) ddum(1:3), Porosite(idum)
+      enddo
+
+      err = OK()
+      return
+      end subroutine ReadPorositeField
+!======================================================================!
+!                                                                      !
+!======================================================================!                                                     !
       end module MeshMod

@@ -40,7 +40,7 @@
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
      &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm,   
      &  EMExtForce, EMMixed, EMRegul, EMeps, Darcy, PMElType, 
-     &  PMExtForce, Turbulence, TurbViscModel,  
+     &  PMExtForce, PMPorosite, Turbulence, TurbViscModel,  
      &  TurbViscCS, TurbViscDelta, Unsteady, TimeScheme, maxTimeStep,  
      &  order, adapt, dtMax, dtMin, dtRtol, dtAtol, solver, krylov, 
      &  pkrylov, LPrecond, LPType, RPrecond, RPType, reordering, Maxfil, 
@@ -99,6 +99,7 @@
       logical, intent(out)                         :: Darcy 
       character(len=*), intent(out)                :: PMElType 
       logical, intent(out)                         :: PMExtForce
+      logical, intent(out)                         :: PMPorosite
       
       logical, intent(out)                         :: Turbulence
       character(len=*), intent(out)                :: TurbViscModel
@@ -309,6 +310,7 @@
       read(IOS_DATA, *) Adim(38)
       read(IOS_DATA, *) Adim(39)
       read(IOS_DATA, *) Adim(40)
+      read(IOS_DATA, *) PMPorosite
       
       close(IOS_DATA)
 

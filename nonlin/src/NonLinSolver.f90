@@ -216,6 +216,7 @@
       logical                                      :: Darcy 
       character(len=8)                             :: PMElType 
       logical                                      :: PMExtForce
+      logical                                      :: PMPorosite
       
       logical                                      :: Turbulence
       character(len=16)                            :: TurbViscModel
@@ -305,7 +306,7 @@
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
      &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm,  
      &  EMExtForce, EMMixed, EMRegul, EMeps, Darcy, PMElType, 
-     &  PMExtForce, Turbulence, TurbViscModel, 
+     &  PMExtForce, PMPorosite, Turbulence, TurbViscModel, 
      &  TurbViscCS, TurbViscDelta, Unsteady, TimeScheme, maxTimeStep, 
      &  order, adapt, dtMax, dtMin, dtRtol, dtAtol, solver, krylov, 
      &  pkrylov, LPrecond, LPType, RPrecond, RPType, reordering, Maxfil, 
@@ -368,7 +369,10 @@
         if(TRDG .or. FDVEDG) NLS%DG = .true.
       endif 
 
-      call meshInitialize(NLS%MD, NLS%ED, NLS%QD, NLS%DG, err)
+      call meshInitialize
+     &     (
+     &      NLS%MD, NLS%ED, NLS%QD, NLS%DG, err
+     &     )
       if(err /= 0) stop
       
 ! MODULE DE LA PHYSIQUE
@@ -472,7 +476,7 @@
      &  Maxwell, 
      &  EMOhm, EMExtForce, EMMixed, EMRegul, EMeps,
      &
-     &  Darcy, PMExtForce, 
+     &  Darcy, PMExtForce, PMPorosite,
      &  
      &  Unsteady, Turbulence, TurbViscModel, TurbViscCS, TurbViscDelta, 
      &  Adim, OptVar, PrecDeg, ProjDim, err

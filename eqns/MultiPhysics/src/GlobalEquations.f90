@@ -443,8 +443,13 @@
       type, private :: PorousMediaData
 ! COMMUTATEUR DE CONFIGURATION 
       logical                              :: ExtForce         = .false.
+      logical                              :: Porosite         = .false.
+
 ! ESPACE DE TRAVAIL 
       type(PMResiduWorkspace)                      :: RW
+
+! CHAMP DE POROSITE     
+      double precision, dimension(:), pointer      :: ChampPoro =>NULL()
       
 ! CHAMP DE VITESSE
 ! INTERPOLANT
@@ -1538,17 +1543,19 @@
 !======================================================================!
 !                                                                      !
 !======================================================================!    
-      subroutine PorousMediaInitialize(PM, SD, ExtForce, err)
+      subroutine PorousMediaInitialize(PM, SD, ExtForce, Porosite, err)
       implicit none 
 ! ARGUMENTS
       type(PorousMediaData), intent(inout)         :: PM
       type(SharedData), intent(inout)              :: SD
       logical, intent(in)                          :: ExtForce
+      logical, intent(in)                          :: Porosite
       integer, intent(out)                         :: err 
       
 
 ! VARIABLES
       integer                                      :: idum
+      integer                                      :: nbGeoNode
       character(len=CST_BUFFLEN)                   :: from 
       character(len=CST_BUFFLEN)                   :: message 
       character(len=CST_BUFFLEN)                   :: PhiType
@@ -1557,10 +1564,18 @@
       message = ''
 ! INITIALISATION
       PM%ExtForce     = ExtForce
+      PM%Porosite     = Porosite
 
 ! ESPACE DE TRAVAIL 
       call PMResiduInitialize(PM%RW,err)
-      
+
+! CHARGEMENT DU CHAMP DE POROSITE 
+      if(PM%Porosite)then  
+        nbGeoNode    = getMeshNbGeoNode(SD%MD, err)
+        allocate(PM%ChampPoro(nbGeoNode), stat=err)
+        call ReadPorositeField(PM%ChampPoro, nbGeoNode, err)
+      endif
+
 ! CHAMP DE VITESSE
 ! INTERPOLANT
       PM%nbPsiU = 0
@@ -1572,7 +1587,7 @@
       endif
       
 ! COEFFICIENTS      
-      allocate(PM%U(MAXNBELDOF), stat=err)
+      if(err==0) allocate(PM%U(MAXNBELDOF), stat=err)
 
 ! QUANTITES INTERPOLEES      
       if(err==0) allocate(PM%Uk(3,MAXQUAD), stat=err)
@@ -1645,7 +1660,11 @@
 ! DESALLOCATION ET DECONNECTION 
 ! ESPACE DE TRAVAIL 
       call PMResiduFinalize(PM%RW,err)
-      
+
+! CHAMP DE POROSITE 
+      if(PM%Porosite)then  
+        deallocate(PM%ChampPoro);    nullify(PM%ChampPoro)
+      endif
 ! CHAMP DE VITESSE
 ! INTERPOLANT
       if(getVarDOF(SD%ED, 'U', err)>0)then
@@ -1707,7 +1726,7 @@
      &  Maxwell, 
      &  EMOhm, EMExtForce, EMMixed, EMRegul, EMeps,
      &
-     &  Darcy, PMExtForce, 
+     &  Darcy, PMExtForce, PMPorosite,
      &  
      &  Unsteady, Turbulence, TurbViscMod, TurbViscCS, TurbViscDelta, 
      &  Adim, OptVar, PrecDeg, ProjDim, err
@@ -1767,6 +1786,7 @@
 
       logical, intent(in)                          :: Darcy 
       logical, intent(in)                          :: PMExtForce
+      logical, intent(in)                          :: PMPorosite
       
       logical, intent(in)                          :: Unsteady
       logical, intent(in)                          :: Turbulence
@@ -1816,7 +1836,10 @@
      &  )
       if(err /= 0) return
 
-      call PorousMediaInitialize(MP%PM, MP%SD, PMExtForce, err)
+      call PorousMediaInitialize
+     &  (
+     &  MP%PM, MP%SD, PMExtForce, PMPorosite, err
+     &  )
       if(err /= 0) return
 
 ! GESTION D'INITIALISATION
@@ -3768,6 +3791,7 @@
       integer                                   :: j 
       integer                                   :: n
       integer                                   :: k
+      integer                                   :: l 
       integer                                   :: p
       integer                                   :: idum
       integer                                   :: LBND, UBND
@@ -3785,6 +3809,7 @@
       integer, dimension(4), parameter        :: NodExclu  = (/4,3,1,2/)
       double precision                        :: ddum
       integer                                 :: ind
+      double precision, dimension(4)          :: vddum1
 
 ! PREPARATION DES DONNEES DE  POUR LES CALCULS SUR LE E-IEME ELEMENT
 
@@ -4308,10 +4333,21 @@
 
 ! EQUATION DES MILIEUX POREUX
          if(SD%Darcy)then 
-            call DiffusionCoefficient
+            if(PM%Porosite)then
+! ACQUISITION DES COEFFICIENTS 
+              do l = 1, elNbVert 
+                vddum1(l) = PM%ChampPoro(SD%elVertInd(l))
+              enddo 
+              call InterpNI
+     &         (
+     &         SD%P1NI, vddum1, PM%DiffCoeffk(:,i),err
+     &         )
+            else
+              call DiffusionCoefficient
      &           (
      &           SD%PD, SD%nbQuad3D, i, ElTag, PM%DiffCoeffk(:,i), err
      &           )
+            endif 
 
             call ReactionCoefficient
      &           (
