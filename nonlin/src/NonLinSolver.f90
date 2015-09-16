@@ -196,6 +196,7 @@
       logical                                      :: HTViscDiss
       logical                                      :: HTJoule
       logical                                      :: HTExtForce
+      logical                                      :: HTSUPG
       
       logical                                      :: Transport
       character(len=8)                             :: TRElType
@@ -221,6 +222,7 @@
       logical                                      :: Darcy 
       character(len=8)                             :: PMElType 
       logical                                      :: PMExtForce
+      logical                                      :: PMPorosite
       
       logical                                      :: Turbulence
       character(len=16)                            :: TurbViscModel
@@ -307,11 +309,11 @@
      &  FDCapForce, FDLorentz, FDExtForce,
      &  FDVESUPG, FDVEDG, isDVESS, DVESSParam, VEElType, ProjType,  
      &  StabLC, ProjTypeLC, StabLCParam, Heat, HTElType, HTConvection, 
-     &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
+     &  HTViscDiss, HTJoule, HTExtForce, HTSUPG, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps,  
      &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm,   
      &  EMExtForce, EMMixed, EMRegul, EMeps, Darcy, PMElType,  
-     &  PMExtForce, Turbulence, TurbViscModel, TurbViscCS, 
+     &  PMExtForce, PMPorosite, Turbulence, TurbViscModel, TurbViscCS, 
      &  TurbViscDelta, Unsteady, TimeScheme, maxTimeStep, order, 
      &  adapt, dtMax, dtMin, dtRtol, dtAtol, solver, krylov, pkrylov, 
      &  LPrecond, LPType, RPrecond, RPType, reordering, Maxfil, maxtol, 
@@ -374,7 +376,10 @@
         if(TRDG .or. FDVEDG) NLS%DG = .true.
       endif 
 
-      call meshInitialize(NLS%MD, NLS%ED, NLS%QD, NLS%DG, err)
+      call meshInitialize
+     &     (
+     &      NLS%MD, NLS%ED, NLS%QD, NLS%DG, err
+     &     )
       if(err /= 0) stop
       
 ! MODULE DE LA PHYSIQUE
@@ -470,7 +475,7 @@
      &  StabLC, ProjTypeLC, StabLCParam,
      &  
      &  Heat, 
-     &  HTConvection, HTViscDiss, HTJoule, HTExtForce, 
+     &  HTConvection, HTViscDiss, HTJoule, HTExtForce, HTSUPG, 
      &  
      &  Transport,
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps,  
@@ -479,7 +484,7 @@
      &  Maxwell, 
      &  EMOhm, EMExtForce, EMMixed, EMRegul, EMeps,
      &
-     &  Darcy, PMExtForce, 
+     &  Darcy, PMExtForce, PMPorosite,
      &  
      &  Unsteady, Turbulence, TurbViscModel, TurbViscCS, TurbViscDelta, 
      &  Adim, OptVar, PrecDeg, ProjDim, err
@@ -575,7 +580,8 @@
      &  FDViscoelModel, FDViscoelForm, FDGravity, FDBoussinesq, 
      &  FDBoussRefTemp, FDCentrifugal,  
      &  FDCoriolis, FDCapForce, FDLorentz, FDExtForce, Heat, HTElType, 
-     &  HTConvection, HTViscDiss, HTJoule, HTExtForce, Transport, 
+     &  HTConvection, HTViscDiss, HTJoule, HTExtForce, HTSUPG, 
+     &  Transport, 
      &  TRElType, TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, 
      &  TReps, TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, 
      &  EMOhm, EMExtForce, EMMixed, EMRegul, EMeps, Darcy, PMElType,
@@ -1674,6 +1680,7 @@
 ! ANALYSE DE CONVERGENCE 
 !       call computeError(NLS%MP, NLS%SOL(1)%DP, err) ! debug
        
+
       call WriteSolution
      &   (
      &   NLS%MP, trim(filename), NLS%maxTimeStep, NLS%timeStep, 

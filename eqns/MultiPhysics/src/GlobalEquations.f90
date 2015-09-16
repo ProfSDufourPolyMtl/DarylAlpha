@@ -294,6 +294,9 @@
       logical                                      :: ViscDiss  =.false.
       logical                                      :: Joule     =.false.
       logical                                      :: ExtForce  =.false.
+
+! STABILISATION 
+      logical                                      :: SUPG      =.false.
       
 ! ESPACE DE TRAVAIL 
       type(HTResiduWorkspace)                      :: RW
@@ -452,8 +455,13 @@
       type, private :: PorousMediaData
 ! COMMUTATEUR DE CONFIGURATION 
       logical                              :: ExtForce         = .false.
+      logical                              :: Porosite         = .false.
+
 ! ESPACE DE TRAVAIL 
       type(PMResiduWorkspace)                      :: RW
+
+! CHAMP DE POROSITE     
+      double precision, dimension(:), pointer      :: ChampPoro =>NULL()
       
 ! CHAMP DE VITESSE
 ! INTERPOLANT
@@ -1125,7 +1133,7 @@
 !======================================================================!      
       subroutine HeatInitialize
      &  (
-     &  HT, SD, Convection, ViscDiss, Joule, ExtForce, err
+     &  HT, SD, Convection, ViscDiss, Joule, SUPG, ExtForce, err
      &  )
       implicit none 
 ! ARGUMENTS
@@ -1134,6 +1142,7 @@
       logical, intent(in)                          :: Convection
       logical, intent(in)                          :: ViscDiss
       logical, intent(in)                          :: Joule
+      logical, intent(in)                          :: SUPG
       logical, intent(in)                          :: ExtForce
       integer, intent(out)                         :: err 
            
@@ -1149,7 +1158,8 @@
       HT%Convection  = Convection
       HT%ViscDiss    = ViscDiss
       HT%Joule       = Joule
-      HT%ExtForce    = ExtForce 
+      HT%ExtForce    = ExtForce
+      HT%SUPG        = SUPG 
       
 ! ESPACE DE TRAVAIL 
       call HTResiduInitialize(HT%RW,err)
@@ -1574,17 +1584,19 @@
 !======================================================================!
 !                                                                      !
 !======================================================================!    
-      subroutine PorousMediaInitialize(PM, SD, ExtForce, err)
+      subroutine PorousMediaInitialize(PM, SD, ExtForce, Porosite, err)
       implicit none 
 ! ARGUMENTS
       type(PorousMediaData), intent(inout)         :: PM
       type(SharedData), intent(inout)              :: SD
       logical, intent(in)                          :: ExtForce
+      logical, intent(in)                          :: Porosite
       integer, intent(out)                         :: err 
       
 
 ! VARIABLES
       integer                                      :: idum
+      integer                                      :: nbGeoNode
       character(len=CST_BUFFLEN)                   :: from 
       character(len=CST_BUFFLEN)                   :: message 
       character(len=CST_BUFFLEN)                   :: PhiType
@@ -1593,10 +1605,18 @@
       message = ''
 ! INITIALISATION
       PM%ExtForce     = ExtForce
+      PM%Porosite     = Porosite
 
 ! ESPACE DE TRAVAIL 
       call PMResiduInitialize(PM%RW,err)
-      
+
+! CHARGEMENT DU CHAMP DE POROSITE 
+      if(PM%Porosite)then  
+        nbGeoNode    = getMeshNbGeoNode(SD%MD, err)
+        allocate(PM%ChampPoro(nbGeoNode), stat=err)
+        call ReadPorositeField(PM%ChampPoro, nbGeoNode, err)
+      endif
+
 ! CHAMP DE VITESSE
 ! INTERPOLANT
       PM%nbPsiU = 0
@@ -1608,7 +1628,7 @@
       endif
       
 ! COEFFICIENTS      
-      allocate(PM%U(MAXNBELDOF), stat=err)
+      if(err==0) allocate(PM%U(MAXNBELDOF), stat=err)
 
 ! QUANTITES INTERPOLEES      
       if(err==0) allocate(PM%Uk(3,MAXQUAD), stat=err)
@@ -1681,7 +1701,11 @@
 ! DESALLOCATION ET DECONNECTION 
 ! ESPACE DE TRAVAIL 
       call PMResiduFinalize(PM%RW,err)
-      
+
+! CHAMP DE POROSITE 
+      if(PM%Porosite)then  
+        deallocate(PM%ChampPoro);    nullify(PM%ChampPoro)
+      endif
 ! CHAMP DE VITESSE
 ! INTERPOLANT
       if(getVarDOF(SD%ED, 'U', err)>0)then
@@ -1735,7 +1759,7 @@
      &  StabLC, ProjTypeLC, StabLCParam,
      &  
      &  Heat, 
-     &  HTConvection, HTViscDiss, HTJoule, HTExtForce, 
+     &  HTConvection, HTViscDiss, HTJoule, HTExtForce, HTSUPG, 
      &  
      &  Transport,
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
@@ -1744,7 +1768,7 @@
      &  Maxwell, 
      &  EMOhm, EMExtForce, EMMixed, EMRegul, EMeps,
      &
-     &  Darcy, PMExtForce, 
+     &  Darcy, PMExtForce, PMPorosite,
      &  
      &  Unsteady, Turbulence, TurbViscMod, TurbViscCS, TurbViscDelta, 
      &  Adim, OptVar, PrecDeg, ProjDim, err
@@ -1786,6 +1810,7 @@
       logical, intent(in)                          :: HTViscDiss
       logical, intent(in)                          :: HTJoule
       logical, intent(in)                          :: HTExtForce
+      logical, intent(in)                          :: HTSUPG
       
       logical, intent(in)                          :: Transport
       logical, intent(in)                          :: TRExtForce
@@ -1808,6 +1833,7 @@
 
       logical, intent(in)                          :: Darcy 
       logical, intent(in)                          :: PMExtForce
+      logical, intent(in)                          :: PMPorosite
       
       logical, intent(in)                          :: Unsteady
       logical, intent(in)                          :: Turbulence
@@ -1840,7 +1866,8 @@
 
       call HeatInitialize
      &  (
-     &  MP%HT, MP%SD, HTConvection, HTViscDiss, HTJoule, HTExtForce, err
+     &  MP%HT, MP%SD, HTConvection, HTViscDiss, HTJoule, HTSUPG, 
+     &  HTExtForce, err
      &  )
       if(err /= 0) return
 
@@ -1857,7 +1884,10 @@
      &  )
       if(err /= 0) return
 
-      call PorousMediaInitialize(MP%PM, MP%SD, PMExtForce, err)
+      call PorousMediaInitialize
+     &  (
+     &  MP%PM, MP%SD, PMExtForce, PMPorosite, err
+     &  )
       if(err /= 0) return
 
 ! GESTION D'INITIALISATION
@@ -3605,6 +3635,179 @@
 !======================================================================!
 !                                                                      !
 !======================================================================!
+      subroutine NeumannAssembly
+     &  (
+     &  SD, FD, HT, time, SOL, buildMat, PERM, AMat, PMat, RHS, err
+     &  )
+      implicit none 
+! ARGUMENT(S)
+      type(SharedData), intent(inout)              :: SD
+      type(FluidDynData), intent(inout)            :: FD
+      type(HeatData), intent(inout)                :: HT
+      double precision, intent(in)                 :: time
+      double precision, dimension(:), intent(in)   :: SOL
+      logical, intent(in)                          :: buildMat
+      integer, dimension(:), intent(in)            :: PERM
+      type(Matrix), intent(inout)                  :: AMat
+      type(Matrix), intent(inout)                  :: PMat      
+      double precision, dimension(:), intent(inout):: RHS
+      integer, intent(out)                         :: err
+
+! VARIABLES
+      integer                                   :: nbSurfEl     = 0
+      integer                                   :: i            = 0
+      integer                                   :: j            = 0
+      integer                                   :: e            = 0
+      integer                                   :: k            = 0
+      integer                                   :: m            = 0
+      integer                                   :: n            = 0
+      integer                                   :: numi         = 0
+      integer                                   :: elnbCN       = 0
+
+      integer                                   :: AMatDim     = 0
+      integer                                   :: ELDOF       = 0
+
+      integer, dimension(5)                     :: QData       = 0
+      
+      integer, dimension(:,:), pointer          :: SurfElTag   => NULL()
+
+      double precision, dimension(:,:), pointer :: PhiT        => NULL()
+      double precision, dimension(:,:), pointer :: Coord       => NULL()
+      double precision, dimension(:,:), pointer :: Quad2D3D    => NULL()
+      double precision, dimension(:,:), pointer :: Quad2D3DK   => NULL()
+      double precision, dimension(:), pointer   :: VarSec      => NULL()
+      integer, dimension(:),          pointer   :: CNflag      => NULL()
+      double precision                          :: CondNat   
+      double precision, dimension(3,3)          :: triaVert
+      double precision, dimension(3,4)          :: tetraVert
+      double precision                          :: AreaJac
+      character(len=16)                         :: TPhiType
+      integer                                   :: nbPhiT
+      integer                                   :: tag
+      integer                                   :: flag
+      integer                                   :: TOffset      = 0
+      integer                                   :: FINDEX       = 0
+      integer                                   :: LINDEX       = 0
+      character(len=16)                         :: var
+
+      type(NodalInterp)                         :: TNI2D
+
+            
+! ALLOCATION
+      AMatDim    = getColDim(AMat)
+      TPhiType = getNIType(HT%TNI)
+      nbSurfEl = getMeshNbSurfEl(SD%MD)
+      elnbCN = getElnbCN(SD%MD)
+      ELDOF  = getVarNBELDOF(SD%ED,'',err)
+      nbPhiT = HT%nbPhiT
+      var = 'T'
+
+      TOffset = getElVarOffset(SD%ED,'T',err)
+      FINDEX = TOffset + 1
+      LINDEX = TOffset + nbPhiT
+
+      allocate(Quad2D3D(3,SD%nbQuad2D), stat=err)
+      call newNI(TNI2D,Quad2D3D,SD%nbQuad2D,TPhiType, err) 
+
+      allocate(Quad2D3DK(3,SD%nbQuad2D), stat=err)
+      allocate(CNflag(nbSurfEl), stat=err)
+      allocate(VarSec(nbPhiT), stat=err)
+
+
+      if(err/=0)then
+         err = MEMORY_ERR()
+         call WriteErrMessage(err, 'NeumannAssembly')
+         return
+      endif
+
+! RECCUPERATION DE DONNEES DU MAILLAGE      
+      call getMeshSurfElTag(SD%MD, SurfElTag, err)
+      call getMeshCoord(SD%MD, Coord, err)
+      call GetCNflag(SD%MD,CNflag)
+
+
+      do m = 1, elnbCN
+         j = CNflag(m)
+
+! LECTURE DES DONNEES 
+         QData = SurfElTag(1:5,j)
+         triaVert(:,1) = Coord(:,QData(1))
+         triaVert(:,2) = Coord(:,QData(2))
+         triaVert(:,3) = Coord(:,QData(3))         
+         e    = QData(4)
+         tag  = QData(5)      
+
+! RECCUPERATION DES INFORMATIONS DE L'ELEMENT E
+         call getMeshElNumbr(SD%MD, e, SD%elNumbr, err)
+         call getMeshElVertex(SD%MD, e, SD%elVert, err)
+
+! PREPARATION DE L'INTEGRATION
+         tetraVert = SD%elVert(1:3,1:4)
+         AreaJac   = AreaJacobian(triaVert)
+
+! TRANSFERE DES POINTS DE GAUSS DU TRIANGLE DE REFERENCE DANS LE 
+! TETRAEDRE DE REFERENCE ET EVALUATION DES FONCTIONS TESTS EN CES 
+! POINTS.
+         call coord2DCoord3D
+     &   (
+     &   SD%Quad2D, SD%nbQuad2D, triaVert, tetraVert, Quad2D3D, err
+     &   )
+
+         call evalNI(TNI2D, Quad2D3D, SD%nbQuad2D, err)
+         call getNI(TNI2D, PhiT, err)
+
+! EVALUATION DES POINTS DE GAUSS SUR L'ELEMENT COURANT
+         call coord2CoordK
+     &   ( 
+     &   Quad2D3D, SD%nbQuad2D, SD%elVert, Quad2D3DK, err
+     &   )
+
+         VarSec = 0.0d0
+         do k = 1, SD%nbQuad2D
+            ! EVALUATION DE LA CONDITION NATURELLE AUX POINTS DE GAUSS.
+            call Neumann(var, Quad2D3DK(:,k), time, CondNat, tag, flag)
+
+            VarSec(1:nbPhiT) = VarSec(1:nbPhiT) + 
+     &                         CondNat*PhiT(1:nbPhiT,k)*SD%Weight2D(k)
+         enddo
+
+         VarSec = VarSec*AreaJac*SD%Adim(15)
+       
+! ASSEMBLAGE 
+         do n = 1, nbPhiT
+            numi  = SD%elNumbr(TOffset + n)
+              if(numi <= AMatDim)then
+                 numi = PERM(numi)
+                 RHS(numi) = RHS(numi) + VarSec(n)
+              endif
+         enddo 
+      enddo
+
+      deallocate(Quad2D3D)
+      nullify(Quad2D3D)
+
+      deallocate(Quad2D3DK)
+      nullify(Quad2D3DK)
+
+      deallocate(VarSec)
+      nullify(VarSec)
+
+      deallocate(CNflag)
+      nullify(CNflag)
+
+      nullify(CNflag)
+      nullify(Coord)
+      nullify(PhiT)
+      nullify(SurfElTag)
+
+      call delNI(TNI2D, err)
+
+      err = OK()
+      return
+      end subroutine NeumannAssembly        
+!======================================================================!
+!                                                                      !
+!======================================================================!
 
 !                     DEFINITION DES PROBLEMES                         !
 
@@ -3636,6 +3839,7 @@
       integer                                   :: j 
       integer                                   :: n
       integer                                   :: k
+      integer                                   :: l 
       integer                                   :: p
       integer                                   :: idum
       integer                                   :: LBND, UBND
@@ -3654,6 +3858,7 @@
       double precision                        :: ddum
       integer                                 :: ind
       integer                                 :: nbGeonode
+      double precision, dimension(4)          :: vddum1
 
 ! PREPARATION DES DONNEES DE  POUR LES CALCULS SUR LE E-IEME ELEMENT
 
@@ -4210,10 +4415,21 @@
 
 ! EQUATION DES MILIEUX POREUX
          if(SD%Darcy)then 
-            call DiffusionCoefficient
+            if(PM%Porosite)then
+! ACQUISITION DES COEFFICIENTS 
+              do l = 1, elNbVert 
+                vddum1(l) = PM%ChampPoro(SD%elVertInd(l))
+              enddo 
+              call InterpNI
+     &         (
+     &         SD%P1NI, vddum1, PM%DiffCoeffk(:,i),err
+     &         )
+            else
+              call DiffusionCoefficient
      &           (
      &           SD%PD, SD%nbQuad3D, i, ElTag, PM%DiffCoeffk(:,i), err
      &           )
+            endif 
 
             call ReactionCoefficient
      &           (
@@ -4510,21 +4726,22 @@
         endif
 
       endif
-      
+
 ! L'EQUATION DE LA CHALEUR 
       if(SD%Heat)then 
          ldum = diff .and. SD%Stokes
          call Heat
      &   (
-     &   HT%RW, SD%ED, HT%T, HT%dTdt, HT%PhiT, HT%BkGradPhiT, HT%nbPhiT, 
-     &   HT%GradTk, FD%PhiU, FD%BkGradPhiU, FD%nbPhiU, FD%Uk, 
+     &   HT%RW, SD%ED, FD%UNI, HT%T, HT%dTdt, HT%PhiT, HT%BkGradPhiT, 
+     &   HT%BkHesPhiT, 
+     &   HT%nbPhiT, HT%GradTk, FD%PhiU, FD%BkGradPhiU, FD%nbPhiU, FD%Uk, 
      &   FD%GammaUk, EM%BkCurlPsiH, EM%nbPsiH, EM%CurlHk, FD%rhok(:,1), 
      &   FD%muk(:,1), FD%dmuk(:,:,1), HT%Cvk(:,1), HT%Ckk(:,1), 
-     &   HT%aTurbk, HT%daTurbk, HT%convection, SD%unsteady, SOLCj, time, 
-     &   HT%ViscDiss, HT%Joule, EM%rhok(:,1), EM%drhok(:,:,1), 
-     &   HT%ExtForce, HT%ExtForcek, HT%DExtForcek, SD%Adim, SD%nbQuad3D, 
-     &   SD%Weight3D, SD%absJac3D, buildmat, ldum, SD%elMat, SD%elRHS, 
-     &   err
+     &   HT%aTurbk, HT%daTurbk, HT%dTkdt, HT%convection, SD%unsteady, 
+     &   SOLCj, time, HT%ViscDiss, HT%Joule, EM%rhok(:,1), 
+     &   EM%drhok(:,:,1), HT%SUPG, HT%ExtForce, HT%ExtForcek, 
+     &   HT%DExtForcek, SD%Adim, SD%nbQuad3D, SD%Weight3D, SD%absJac3D, 
+     &   buildmat, ldum, SD%elDIM, SD%elMat, SD%elRHS, err
      &   )
       endif 
       
@@ -4926,8 +5143,17 @@
      &   MP%SD, MP%FD, time, SOL, buildMat, PERM, AMat, PMat, RHS, err
      &   )
       endif
-      
-CONTRAITES DE COURRANTS
+
+! CONDITIONS DE NEUMANN
+      if(isNeumann(MP%SD%MD))then
+         call NeumannAssembly
+     &   (
+     &   MP%SD, MP%FD, MP%HT, time, SOL, buildMat, PERM, AMat, PMat, 
+     &   RHS, err
+     &   )
+      endif
+     
+!CONTRAITES DE COURRANTS
       if(isCurrent(MP%SD%MD))then
          call CurrentAssembly
      &   (
@@ -7768,7 +7994,7 @@ CONTRAITES DE COURRANTS
       nbGeoNode = getMeshNbGeoNode(MP%SD%MD, err)
       normU   = .true.
       normH1U = .true.
-      normH1T = .false.
+      normH1T = .true.
   ! INITIALISATION
       call DZEROS(6, NormErrTij)
       call DZEROS(6, NormErrTijHat)
@@ -8206,53 +8432,45 @@ CONTRAITES DE COURRANTS
 
         endif
 
-!   ! POUR LA TEMPERATURE 
+   ! POUR LA TEMPERATURE 
 
-!          if(getVarDOF(MP%SD%ED,'T',err)>0)then
-!            MP%HT%nbPhiT = getNbNI(MP%HT%TNI)
-!   ! LES COEFFICIENTS 
-!            call getElVarCoef(MP%SD%ED,'T',MP%SD%elNumbr,SOL,MP%HT%T,err)
+          if(getVarDOF(MP%SD%ED,'T',err)>0)then
+            MP%HT%nbPhiT = getNbNI(MP%HT%TNI)
+   ! LES COEFFICIENTS 
+           call getElVarCoef(MP%SD%ED,'T',MP%SD%elNumbr,SOL,MP%HT%T,err)
 
-!   ! TRANSFORMATION DES INTERPOLANTS
-!            call evalBkNIGrad(MP%HT%TNI, MP%SD%Bk, err)
+   ! TRANSFORMATION DES INTERPOLANTS
+            call evalBkNIGrad(MP%HT%TNI, MP%SD%Bk, err)
 
-!   ! INTERPOLATION DE LA TEMPERATURE
-!           call InterpNI(MP%HT%TNI, MP%HT%T, MP%HT%Tk, err)
+   ! INTERPOLATION DE LA TEMPERATURE
+           call InterpNI(MP%HT%TNI, MP%HT%T, MP%HT%Tk, err)
 
-!   ! INTERPOLATION DU GRADIENT DE TEMPERATURE
-!           call InterpBkNIGrad(MP%HT%TNI, MP%HT%T, MP%HT%GradTk, err)
+   ! INTERPOLATION DU GRADIENT DE TEMPERATURE
+           call InterpBkNIGrad(MP%HT%TNI, MP%HT%T, MP%HT%GradTk, err)
 
-!           do k = 1, MP%SD%nbQuad3D
-!             TSOL = sin(MP%SD%Quad3DK(1,k)*CST_PI)* 
-!      &             sin(MP%SD%Quad3DK(2,k)*CST_PI)*
-!      &             sin(MP%SD%Quad3DK(3,k)*CST_PI)
+           do k = 1, MP%SD%nbQuad3D
+             TSOL = sin(MP%SD%Quad3DK(1,k) + MP%SD%Quad3DK(2,k))
 
-!             GradTSOL(1) = CST_PI*cos(MP%SD%Quad3DK(1,k)*CST_PI)* 
-!      &                    sin(MP%SD%Quad3DK(2,k)*CST_PI)*
-!      &                    sin(MP%SD%Quad3DK(3,k)*CST_PI)
-!             GradTSOL(2) = sin(MP%SD%Quad3DK(1,k)*CST_PI)* 
-!      &                    CST_PI*cos(MP%SD%Quad3DK(2,k)*CST_PI)*
-!      &                    sin(MP%SD%Quad3DK(3,k)*CST_PI)
-!             GradTSOL(3) = sin(MP%SD%Quad3DK(1,k)*CST_PI)* 
-!      &                    sin(MP%SD%Quad3DK(2,k)*CST_PI)*
-!      &                    CST_PI*cos(MP%SD%Quad3DK(3,k)*CST_PI)
+             GradTSOL(1) = cos(MP%SD%Quad3DK(1,k) + MP%SD%Quad3DK(2,k))
+             GradTSOL(2) = cos(MP%SD%Quad3DK(1,k) + MP%SD%Quad3DK(2,k))
+             GradTSOL(3) = 0.0d0
 
-!             normErrT = normErrT + 
-!      &              (MP%HT%Tk(k)-TSOL)**2.0d0*
-!      &              MP%SD%weight3D(k)*MP%SD%absJac3D 
+             normErrT = normErrT + 
+     &              (MP%HT%Tk(k)-TSOL)**2.0d0*
+     &              MP%SD%weight3D(k)*MP%SD%absJac3D 
 
-!             if(normH1T)then
-!               normErrT = normErrT + 
-!      &                  (
-!      &                  (MP%HT%GradTk(1,k)-GradTSOL(1))**2.0d0 + 
-!      &                  (MP%HT%GradTk(2,k)-GradTSOL(2))**2.0d0 +  
-!      &                  (MP%HT%GradTk(3,k)-GradTSOL(3))**2.0d0 
-!      &                  )*MP%SD%weight3D(k)*MP%SD%absJac3D
-!             endif
+             if(normH1T)then
+               normErrT = normErrT + 
+     &                  (
+     &                  (MP%HT%GradTk(1,k)-GradTSOL(1))**2.0d0 + 
+     &                  (MP%HT%GradTk(2,k)-GradTSOL(2))**2.0d0 +  
+     &                  (MP%HT%GradTk(3,k)-GradTSOL(3))**2.0d0 
+     &                  )*MP%SD%weight3D(k)*MP%SD%absJac3D
+             endif
 
-!           enddo
+           enddo
 
-!          endif
+          endif
 
 ! ! POUR LA PSEUDO-CONCENTRATION 
 
@@ -8461,6 +8679,10 @@ CONTRAITES DE COURRANTS
       write(6,*) ''
       write(6,*) 'NORME DES ERREURS'
 
+      if(getVarDOF(MP%SD%ED, 'T', err)>0)then      
+        normErrT = sqrt(normErrT)
+        write(6,*) 'NORME SUR T   : ', normErrT
+      endif
       if(getVarDOF(MP%SD%ED, 'F1', err)>0)then      
         normErrF = sqrt(normErrF)
         write(6,*) 'NORME L2 SUR F1   : ', normErrF

@@ -104,6 +104,7 @@ class DarylDisplay:
 		self.HT_ViscDiss        = dataFile.readline().replace ( "\n", "" )
 		self.HT_Joule           = dataFile.readline().replace ( "\n", "" )
 		self.HT_External        = dataFile.readline().replace ( "\n", "" )
+		self.HT_SUPG            = dataFile.readline().replace ( "\n", "" )
 		self.A13                = dataFile.readline().replace ( "\n", "" )
 		self.A14                = dataFile.readline().replace ( "\n", "" )
 		self.A15                = dataFile.readline().replace ( "\n", "" )
@@ -223,6 +224,7 @@ class DarylDisplay:
 		self.VE_ProjType        = dataFile.readline().replace ( "\n", "" )
 		self.VE_ProjType_CL     = dataFile.readline().replace ( "\n", "" )
 		self.VE_DVESS           = dataFile.readline().replace ( "\n", "" )
+		self.PM_ChampPoro       = dataFile.readline().replace ( "\n", "" )
 
 # IMPRESSION DU FICHIER DATA
 	def printDataFile(self):
@@ -271,6 +273,7 @@ class DarylDisplay:
 		dataFile.write(self.HT_ViscDiss.strip().upper()+'\n')
 		dataFile.write(self.HT_Joule.strip().upper()+'\n')
 		dataFile.write(self.HT_External.strip().upper()+'\n')
+		dataFile.write(self.HT_SUPG.strip().upper()+'\n')
 		dataFile.write(self.A13.strip().upper()+'\n')
 		dataFile.write(self.A14.strip().upper()+'\n')
 		dataFile.write(self.A15.strip().upper()+'\n')
@@ -390,6 +393,7 @@ class DarylDisplay:
 		dataFile.write(self.VE_ProjType.strip().upper()+'\n')
 		dataFile.write(self.VE_ProjType_CL.strip().upper()+'\n')
 		dataFile.write(self.VE_DVESS.strip().upper()+'\n')
+		dataFile.write(self.PM_ChampPoro.strip().upper()+'\n')
 
 		dataFile.close()
 			
@@ -514,9 +518,13 @@ class DarylDisplay:
 		self.PM_External_CheckBox=urwid.CheckBox("   Force externe", self.PM_External.upper()=='.TRUE.', False, on_state_change=self.set_PM_External_event)
 		self.PM_External_CheckBox=urwid.AttrWrap(self.PM_External_CheckBox, 'checkbox', 'checkbox')
 		
+		self.PM_ChampPoro_CheckBox=urwid.CheckBox("  Porosite     ", self.PM_ChampPoro.upper()=='.TRUE.', False, on_state_change=self.set_PM_ChampPoro_event)
+		self.PM_ChampPoro_CheckBox=urwid.AttrWrap(self.PM_ChampPoro_CheckBox, 'checkbox', 'checkbox')
+		
 		pile5 = urwid.Pile([
 		self.PM_Darcy_CheckBox,
-		self.PM_External_CheckBox,],
+		self.PM_External_CheckBox,
+		self.PM_ChampPoro_CheckBox,],
 		focus_item=0)
 
 		output = urwid.Columns([pile1, pile2, pile3, pile4, pile5], 0, focus_column=0)
@@ -674,6 +682,12 @@ class DarylDisplay:
 		else:
 			self.PM_External = '.FALSE.'
 			
+	def set_PM_ChampPoro_event(self, rb, state):
+		if state:
+			self.PM_ChampPoro = '.TRUE.'
+		else:
+			self.PM_ChampPoro = '.FALSE.'
+			
 #======================================================================#
 	def Elements_Settings(self):
 		NSEL=[];
@@ -809,6 +823,9 @@ class DarylDisplay:
 		self.VE_MODEL3  = self.create_radio_button(VEMD, 'PHAN-TIEN-TANNER', self.FD_Viscoel_Model =='PHAN-TIEN-TANNER', self.FD_Viscoel_Model_event)
 		self.VE_MODEL4  = self.create_radio_button(VEMD, 'GIESEKUS', self.FD_Viscoel_Model =='GIESEKUS', self.FD_Viscoel_Model_event)
 # EQUATION DE LA CHALEUR
+		HTSUPG   = []
+		StabTitle = urwid.Text( [('subtitle',"Stabilisation")])
+		self.HT_SUPG_CheckBox=urwid.CheckBox("SUPG (P1 seulement)", self.HT_SUPG.upper()=='.TRUE.', False, on_state_change=self.set_HT_SUPG_event)
 
 # EQUATION DE TRANSPORT
 		TRSUPG   = []
@@ -843,11 +860,12 @@ class DarylDisplay:
 		EM_eps = self.create_edit("    eps : ", self.EM_eps, self.edit_EM_eps_event)
 		
 		pile1 = urwid.Pile([FD_BoussRefTemp, BlankTitle, ViscoElTitle,BlankTitle,VEStabTitle,self.VE_SUPG_CheckBox,BlankTitle,VEDGTitle,self.VE_DG_CheckBox,BlankTitle,VEParamTitle, self.VE_DVESS_CheckBox, VE_alpha, VEProjTitle, self.VE_ProjType1, self.VE_ProjType2, VEParamTitle1, self.VE_STABH_CheckBox,VEProjTitle1, self.VE_ProjTypeCL1, self.VE_ProjTypeCL2, VE_BETA, BlankTitle,VEModelTitle,self.VE_MODEL1,self.VE_MODEL2,self.VE_MODEL3,self.VE_MODEL4],focus_item=0)
+		pile2 = urwid.Pile([StabTitle, self.HT_SUPG_CheckBox], focus_item=1)
 		pile3 = urwid.Pile([StabTitle, self.TR_SUPG_CheckBox, BlankTitle, DGTitle, self.TR_DG_CheckBox, BlankTitle, self.TR_DG_SL_CheckBox, self.TR_DG_SL_Type1, BlankTitle, ParamTitle, TR_eps, TR_DIFFTOL, TR_NbFluid, BlankTitle, TR_Recovery, SLF, DLF, QF, MR, DL2P], focus_item=4)
 		pile4 = urwid.Pile([self.EM_Mixte_CheckBox, BlankTitle, self.EM_Regularisee_CheckBox, EM_eps], focus_item=0)
 
 # EQUATION DES MILIEUX POREUX 
-		output = urwid.Columns([pile1, Blank, pile3, pile4, Blank], 0, focus_column=0)
+		output = urwid.Columns([pile1, pile2, pile3, pile4, Blank], 0, focus_column=0)
 		return output
 		
 # GESTION DES EVENEMENTS
@@ -895,6 +913,12 @@ class DarylDisplay:
 	def VE_ProjType_CL_event(self, rb, state):
 		if state:
 			self.VE_ProjType_CL  = rb.get_label()
+
+	def set_HT_SUPG_event(self, rb, state):
+		if state:
+			self.HT_SUPG = '.true.'
+		else:
+			self.HT_SUPG = '.false.'
 
 	def set_TR_SUPG_event(self, rb, state):
 		if state:
@@ -1847,6 +1871,7 @@ class DarylDisplay:
 		self.HT_ViscDiss        = '.FALSE.'
 		self.HT_Joule           = '.FALSE.'
 		self.HT_External        = '.FALSE.'
+		self.HT_SUPG            = '.FALSE.'
 		self.A13                = '1.0d0'
 		self.A14                = '1.0d0'
 		self.A15                = '1.0d0'
@@ -1966,6 +1991,7 @@ class DarylDisplay:
 		self.VE_ProjType        = 'GLOBAL-P1'
 		self.VE_ProjType_CL     = 'GLOBAL-P1'
 		self.VE_DVESS           = '.FALSE.'	
+		self.PM_ChampPoro       = '.FALSE.'
 		
 		
 #======================================================================#

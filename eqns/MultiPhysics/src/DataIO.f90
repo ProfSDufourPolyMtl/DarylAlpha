@@ -37,11 +37,11 @@
      &  FDCapForce, FDLorentz, FDExtForce, VESUPG, VEDG, isDVESS, 
      &  DVESSParam, VEElType, ProjType, StabLC, ProjTypeLC, 
      &  StabLCParam, Heat, HTElType, HTConvection,
-     &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
+     &  HTViscDiss, HTJoule, HTExtForce, HTSUPG, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
      &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm,   
      &  EMExtForce, EMMixed, EMRegul, EMeps, Darcy, PMElType, 
-     &  PMExtForce, Turbulence, TurbViscModel,  
+     &  PMExtForce, PMPorosite, Turbulence, TurbViscModel,  
      &  TurbViscCS, TurbViscDelta, Unsteady, TimeScheme, maxTimeStep,  
      &  order, adapt, dtMax, dtMin, dtRtol, dtAtol, solver, krylov, 
      &  pkrylov, LPrecond, LPType, RPrecond, RPType, reordering, Maxfil, 
@@ -80,6 +80,7 @@
       logical, intent(out)                         :: HTViscDiss
       logical, intent(out)                         :: HTJoule
       logical, intent(out)                         :: HTExtForce
+      logical, intent(out)                         :: HTSUPG
       
       logical, intent(out)                         :: Transport
       character(len=*), intent(out)                :: TRElType
@@ -105,6 +106,7 @@
       logical, intent(out)                         :: Darcy 
       character(len=*), intent(out)                :: PMElType 
       logical, intent(out)                         :: PMExtForce
+      logical, intent(out)                         :: PMPorosite
       
       logical, intent(out)                         :: Turbulence
       character(len=*), intent(out)                :: TurbViscModel
@@ -198,7 +200,8 @@
       read(IOS_DATA, *) HTConvection      
       read(IOS_DATA, *) HTViscDiss        
       read(IOS_DATA, *) HTJoule           
-      read(IOS_DATA, *) HTExtForce        
+      read(IOS_DATA, *) HTExtForce
+      read(IOS_DATA, *) HTSUPG        
       read(IOS_DATA, *) Adim(13)                
       read(IOS_DATA, *) Adim(14)                
       read(IOS_DATA, *) Adim(15)                
@@ -314,14 +317,14 @@
       read(IOS_DATA, *) Adim(38)
       read(IOS_DATA, *) Adim(39)
       read(IOS_DATA, *) Adim(40)
-
       read(IOS_DATA, *) StabLCParam
       read(IOS_DATA, *) StabLC
       read(IOS_DATA, *) VEElType
       read(IOS_DATA, *) ProjType
       read(IOS_DATA, *) ProjTypeLC
       read(IOS_DATA, *) isDVESS
-
+      read(IOS_DATA, *) PMPorosite
+      
       close(IOS_DATA)
 
 ! VERIFICATION DES DONNEES, CA ARRETE SAUVAGEMENT LE CODE POUR CERTAINES
@@ -332,7 +335,7 @@
      &  FDViscoelForm, FDGravity, FDBoussinesq, FDBoussRefTemp, 
      &  FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce, Heat, HTElType, HTConvection,
-     &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
+     &  HTViscDiss, HTJoule, HTExtForce, HTSUPG, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
      &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm, 
      &  EMExtForce, EMMixed, EMRegul, EMeps, Turbulence, TurbViscModel, 
@@ -355,7 +358,7 @@
      &  FDViscoelForm, FDGravity, FDBoussinesq, FDBoussRefTemp, 
      &  FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce, Heat, HTElType, HTConvection,
-     &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
+     &  HTViscDiss, HTJoule, HTExtForce, HTSUPG, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
      &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm, 
      &  EMExtForce, EMMixed, EMRegul, EMeps, Turbulence, TurbViscModel, 
@@ -388,6 +391,7 @@
       logical, intent(in)                          :: HTViscDiss
       logical, intent(in)                          :: HTJoule
       logical, intent(in)                          :: HTExtForce
+      logical, intent(in)                          :: HTSUPG
       
       logical, intent(in)                          :: Transport
       character(len=*), intent(in)                 :: TRElType
@@ -576,7 +580,7 @@
      &  FDViscoelForm, FDGravity, FDBoussinesq, FDBoussRefTemp, 
      &  FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce, Heat, HTElType, HTConvection,
-     &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
+     &  HTViscDiss, HTJoule, HTExtForce, HTSUPG, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
      &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm, 
      &  EMExtForce, EMMixed, EMRegul, EMeps, Darcy, PMElType, 
@@ -611,6 +615,7 @@
       logical, intent(in)                          :: HTViscDiss
       logical, intent(in)                          :: HTJoule
       logical, intent(in)                          :: HTExtForce
+      logical, intent(in)                          :: HTSUPG
       
       logical, intent(in)                          :: Transport
       character(len=*), intent(in)                 :: TRElType
@@ -795,6 +800,10 @@
          on_off = Bool2Char(HTExtForce)
          write(IOS_LOG,'(a,1x,a,t61,a)')  
      &   "| Force externe de l'usager    : ", on_off,                "|"
+
+         on_off = Bool2Char(HTSUPG)
+         write(IOS_LOG,'(a,1x,a,t61,a)')  
+     &   "| SUPG                         : ", on_off,                "|"
      
      
          write(IOS_LOG,'(a)') 
