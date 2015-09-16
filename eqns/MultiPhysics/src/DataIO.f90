@@ -34,8 +34,9 @@
      &  Stokes, FDElType, FDConvection, FDViscoel, FDViscoelModel, 
      &  FDViscoelForm, FDGravity, FDBoussinesq, FDBoussRefTemp, 
      &  FDCentrifugal, FDCoriolis, 
-     &  FDCapForce, FDLorentz, FDExtForce, VESUPG, VEDG, DVESSParam,
-     &  Heat, HTElType, HTConvection,
+     &  FDCapForce, FDLorentz, FDExtForce, VESUPG, VEDG, isDVESS, 
+     &  DVESSParam, VEElType, ProjType, StabLC, ProjTypeLC, 
+     &  StabLCParam, Heat, HTElType, HTConvection,
      &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
      &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm,   
@@ -65,7 +66,13 @@
       logical, intent(out)                         :: FDExtForce
       logical, intent(out)                         :: VESUPG
       logical, intent(out)                         :: VEDG 
+      logical, intent(out)                         :: isDVESS
       double precision, intent(out)                :: DVESSParam
+      character(len=*), intent(out)                :: VEElType
+      character(len=*), intent(out)                :: ProjType
+      logical, intent(out)                         :: StabLC
+      character(len=*), intent(out)                :: ProjTypeLC
+      double precision, intent(out)                :: StabLCParam
       
       logical, intent(out)                         :: Heat
       character(len=*), intent(out)                :: HTElType
@@ -307,7 +314,14 @@
       read(IOS_DATA, *) Adim(38)
       read(IOS_DATA, *) Adim(39)
       read(IOS_DATA, *) Adim(40)
-      
+
+      read(IOS_DATA, *) StabLCParam
+      read(IOS_DATA, *) StabLC
+      read(IOS_DATA, *) VEElType
+      read(IOS_DATA, *) ProjType
+      read(IOS_DATA, *) ProjTypeLC
+      read(IOS_DATA, *) isDVESS
+
       close(IOS_DATA)
 
 ! VERIFICATION DES DONNEES, CA ARRETE SAUVAGEMENT LE CODE POUR CERTAINES

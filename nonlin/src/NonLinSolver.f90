@@ -182,7 +182,13 @@
 
       logical                                      :: FDVESUPG
       logical                                      :: FDVEDG 
+      logical                                      :: isDVESS 
       double precision                             :: DVESSParam
+      character(len=8)                             :: VEElType
+      character(len=16)                            :: ProjType 
+      logical                                      :: StabLC 
+      character(len=16)                            :: ProjTypeLC
+      double precision                             :: StabLCParam
       
       logical                                      :: Heat
       character(len=8)                             :: HTElType
@@ -299,17 +305,18 @@
      &  FDViscoelForm, FDGravity, FDBoussinesq, FDBoussRefTemp, 
      &  FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce,
-     &  FDVESUPG, FDVEDG, DVESSParam, Heat, HTElType, HTConvection,
+     &  FDVESUPG, FDVEDG, isDVESS, DVESSParam, VEElType, ProjType,  
+     &  StabLC, ProjTypeLC, StabLCParam, Heat, HTElType, HTConvection, 
      &  HTViscDiss, HTJoule, HTExtForce, Transport, TRElType, 
-     &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
-     &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm,  
-     &  EMExtForce, EMMixed, EMRegul, EMeps, Darcy, PMElType, 
-     &  PMExtForce, Turbulence, TurbViscModel, 
-     &  TurbViscCS, TurbViscDelta, Unsteady, TimeScheme, maxTimeStep, 
-     &  order, adapt, dtMax, dtMin, dtRtol, dtAtol, solver, krylov, 
-     &  pkrylov, LPrecond, LPType, RPrecond, RPType, reordering, Maxfil, 
-     &  maxtol, atol, MaxPicard, MaxNewton, SolTol, ResTol, DGSolTol, 
-     &  DGResTol, DGmaxIter, PrecDeg, Adim, OptVar, err
+     &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps,  
+     &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm,   
+     &  EMExtForce, EMMixed, EMRegul, EMeps, Darcy, PMElType,  
+     &  PMExtForce, Turbulence, TurbViscModel, TurbViscCS, 
+     &  TurbViscDelta, Unsteady, TimeScheme, maxTimeStep, order, 
+     &  adapt, dtMax, dtMin, dtRtol, dtAtol, solver, krylov, pkrylov, 
+     &  LPrecond, LPType, RPrecond, RPType, reordering, Maxfil, maxtol, 
+     &  atol, MaxPicard, MaxNewton, SolTol, ResTol, DGSolTol, DGResTol, 
+     &  DGmaxIter, PrecDeg, Adim, OptVar, err
      &  )
 ! ALLOCATION ET INITIALISATION DES MODULES
       write(IOS_STDOUT,'(a)') 
@@ -344,9 +351,9 @@
 
       call ElementInitialize
      &  (
-     &  NLS%ED, Stokes, FDElType, FDViscoel, FDVEDG, Heat, HTElType, 
-     &  Transport, TRDG, TRnbFluid, TRElType, Maxwell, EMElType, 
-     &  EMMixed, Darcy, PMElType, err
+     &  NLS%ED, Stokes, FDElType, FDViscoel, FDVEDG, VEElType, Heat,  
+     &  HTElType, Transport, TRDG, TRnbFluid, TRElType, Maxwell, 
+     &  EMElType, EMMixed, Darcy, PMElType, err
      &  )
       if(err /= 0) stop
       
@@ -459,7 +466,8 @@
      &  Stokes, 
      &  FDConvection, FDViscoel, FDGravity, FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce, FDBoussinesq, FDBoussRefTemp, 
-     &  FDVESUPG, FDVEDG, DVESSParam, FDViscoelModel, 
+     &  FDVESUPG, FDVEDG, isDVESS, DVESSParam, FDViscoelModel, ProjType,  
+     &  StabLC, ProjTypeLC, StabLCParam,
      &  
      &  Heat, 
      &  HTConvection, HTViscDiss, HTJoule, HTExtForce, 
@@ -1665,7 +1673,7 @@
 
 ! ANALYSE DE CONVERGENCE 
 !       call computeError(NLS%MP, NLS%SOL(1)%DP, err) ! debug
-      
+       
       call WriteSolution
      &   (
      &   NLS%MP, trim(filename), NLS%maxTimeStep, NLS%timeStep, 

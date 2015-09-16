@@ -660,24 +660,24 @@
 ! POUR U1
             RW%RESIDU(n) = RW%RESIDU(n) +
      &                     (
-     &      (-2.0d0*alpha*dk(1,1,k))*GradPhiU(n,1,k)+
-     &      (-2.0d0*alpha*dk(1,2,k))*GradPhiU(n,2,k)+
-     &      (-2.0d0*alpha*dk(1,3,k))*GradPhiU(n,3,k)
-     &                     )*weight(k)
+     &      (-2.0d0*dk(1,1,k))*GradPhiU(n,1,k)+
+     &      (-2.0d0*dk(1,2,k))*GradPhiU(n,2,k)+
+     &      (-2.0d0*dk(1,3,k))*GradPhiU(n,3,k)
+     &                     )*weight(k)*alpha
 ! POUR U2
             RW%RESIDU(n+nbPhiU) = RW%RESIDU(n+nbPhiU) +
      &                     (
-     &      (-2.0d0*alpha*dk(2,1,k))*GradPhiU(n,1,k)+
-     &      (-2.0d0*alpha*dk(2,2,k))*GradPhiU(n,2,k)+
-     &      (-2.0d0*alpha*dk(2,3,k))*GradPhiU(n,3,k)
-     &                     )*weight(k)
+     &      (-2.0d0*dk(2,1,k))*GradPhiU(n,1,k)+
+     &      (-2.0d0*dk(2,2,k))*GradPhiU(n,2,k)+
+     &      (-2.0d0*dk(2,3,k))*GradPhiU(n,3,k)
+     &                     )*weight(k)*alpha
 ! POUR U3
             RW%RESIDU(n+2*nbPhiU) = RW%RESIDU(n+2*nbPhiU) +
      &                     (
-     &      (-2.0d0*alpha*dk(3,1,k))*GradPhiU(n,1,k)+
-     &      (-2.0d0*alpha*dk(3,2,k))*GradPhiU(n,2,k)+
-     &      (-2.0d0*alpha*dk(3,3,k))*GradPhiU(n,3,k)
-     &                     )*weight(k)
+     &      (-2.0d0*dk(3,1,k))*GradPhiU(n,1,k)+
+     &      (-2.0d0*dk(3,2,k))*GradPhiU(n,2,k)+
+     &      (-2.0d0*dk(3,3,k))*GradPhiU(n,3,k)
+     &                     )*weight(k)*alpha
         enddo
 
         RW%VRESIDU(1:3*nbPhiU,1:3) =
@@ -703,7 +703,6 @@
         elRHS(1:3*nbPhiU) = elRHS(1:3*nbPhiU) - RW%RESIDU(1:3*nbPhiU)
 
       enddo
-
 
 ! TERME A AJOUTER POUR LA DERIVEE NUMERIQUE
 !       call DViscousAlpha
@@ -758,7 +757,7 @@
       logical                                   :: ISNAN
            
       call DZEROS(3*nbPhiU, RW%RESIDU(1:3*nbPhiU))
-
+      
 ! CONSTRUCTION dU TERME VISQUEUX
       do n = 1, nbPhiU
             do k= 1, nbQuad 
@@ -778,7 +777,8 @@
      &         GradTijk(3,1,1,k)+GradTijk(3,2,2,k)+GradTijk(3,3,3,k)
      &         )*weight(k)*PhiU(n,k)
 
-! ! AVEC INTEGRATION PAR PARTIES
+! ! AVEC INTEGRATION PAR PARTIES : ATTENTION, L'INTEGRALE SUR LE BORD N'EST PAS
+! ! GEREE
 ! ! POUR U1
 !               RW%RESIDU(n) = RW%RESIDU(n) -
 !      &                     (

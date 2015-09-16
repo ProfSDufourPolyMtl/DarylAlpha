@@ -5954,7 +5954,7 @@
 !  RECUPERE LES TABLES SUR L ELEMENT DE REFERENCE
       call getElFaceGraph(ED, elFaceGraph, err)
       call getElEdgeGraph(ED, elEdgeGraph, err)
-         write(6,*) MD%nbElement
+
 ! CONSTRUCTION DES NUMEROTATIONS POUR LES FACES
       do i = 1, MD%nbElement
 

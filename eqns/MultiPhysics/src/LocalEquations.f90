@@ -28,8 +28,8 @@
      &   Boussinesq, Tk, PhiT, nbPhiT, BRefTemp, FDalphak, Tijk,  
      &   GradTijk, dk, ExtForce, Forcek, DForcek, gravity, Gravityk, 
      &   centrifugal, CapForce, CapForcek, nbCap, coriolis, lorentz, 
-     &   Viscoel, Adim, DVESSParam, nbQuad, Quad, Weight, jac, elDim,
-     &   buildmat, diff, elMat, elRHS, err
+     &   ViscoElastic, isDVESS, Adim, DVESSParam, nbQuad, Quad, Weight, 
+     &   jac, elDim, buildmat, diff, elMat, elRHS, err
      &   )
       implicit none
 ! ARGUMENTS
@@ -85,7 +85,8 @@
       integer, intent(in)                             :: nbCap
       logical, intent(in)                             :: coriolis
       logical, intent(in)                             :: lorentz 
-      logical, intent(in)                             :: Viscoel
+      logical, intent(in)                             :: ViscoElastic
+      logical, intent(in)                             :: isDVESS
       double precision, dimension(:), intent(in)      :: Adim
       double precision, intent(in)                    :: DVESSParam
       integer, intent(in)                             :: nbQuad
@@ -138,14 +139,16 @@
      &  )
 
 ! LA VISCOELASTICITE 
-      if(Viscoel)then
+      if(isDVESS)then
         call FDViscoelasticDVESS
      &  (
      &  RW, ED, U, PhiU, BkGradPhiU, nbPhiU, Uk, GradUk, GammaUk,  
      &  nbQuad, weight, jac, DVESSParam, dk, buildMat, diff, elMat, 
      &  elRHS, err
      &  )
+      endif 
 
+      if(ViscoElastic)then
         call FDViscousViscoelastic
      &  (
      &  RW, Tijk, GradTijk, U, PhiU, BkGradPhiU, nbPhiU, Uk, GradUk,  
@@ -237,7 +240,7 @@
      &   time, Forcek, SUPG, DG, Adim, lambda,  
      &   lambda2D, eta, eps, alpha, nbQuad, Weight, jac, elDim, 
      &   elNbFace, FaceNormal, nbQuad2D, Weight2D, FaceJac2D, buildmat, 
-     &   diff, elMat, elRHS, model, err
+     &   diff, elMat, elRHS, model, stabLC, stabLCParam, err
      &   )
       implicit none
 ! ARGUMENTS
@@ -288,11 +291,23 @@
       double precision, dimension(:,:), intent(inout) :: elMat
       double precision, dimension(:), intent(inout)   :: elRHS
       character(len=*), intent(in)                    :: model
+      logical, intent(in)                             :: stabLC
+      double precision, intent(in)                    :: stabLCParam
       integer, intent(out)                            :: err   
 
+! VARIABLES 
       integer                                         :: j,i
       integer                                         :: n 
-      character(len=16)                               :: buffer
+      character(len=16)                               :: buffer  
+      double precision, dimension(6,6)                :: M 
+      double precision, dimension(18,18)              :: M1 
+      double precision, dimension(6)                  :: V
+      integer                                         :: info
+      double precision                                :: ddum 
+      double precision                                :: ddum1
+      double precision, dimension(6)                  :: a
+      double precision                                :: sigma 
+      logical                                         :: ldum 
 
 ! CONSTRUCTION DU SYSTEME ELEMENTAIRE ELEMENTAIRE 
 ! LE TERME TRANSITOIRE
@@ -433,6 +448,132 @@
           call WriteErrMessage(err,'Model Viscoelastic')
           return 
       end select
+! ! TEST
+! ! CONSTRUCTION DE M
+!         do i = 1, 6
+!           call DZEROS(6, M(i,1:6))
+!           call DZEROS(6, M1(i,1:6))
+!         enddo
+!         call DZEROS(6, V)
+!         do i = 1, 6
+!           do j = 1, 6
+!             M(i,j) = elMat(i,j) + elMat(j,i)
+!             if(i==j)then
+!               write(915,*) M(i,j)
+!               M(i,j) = M(i,j) - 1.0d-1
+!             endif 
+!           enddo
+!         enddo
+! ! CALCUL DES VALEURS PROPRES
+!         ldum = .FALSE. 
+!         call DSYEV('N','U',6, M,6,V,M1,18,info)
+!         if(info==0)then
+!           ddum  = 1.0d6
+!           ddum1 = -1.0d6
+!           do i = 1, 6
+!             if(V(i)<ddum) ddum = V(i)
+!             if(V(i)>ddum1) ddum1 = V(i)
+!           enddo
+!           if(ddum < 0.0d0) ldum = .TRUE.
+! !           write(912,*) ddum
+! !           write(913,*) ddum1
+!         endif
+
+
+! !         ldum = .false.
+! !         if(M(1,1)<0.0d0 .or. M(2,2) <0.0d0 .or. M(3,3) < 0.0d0 
+! !      &     .or. M(4,4)<0.0d0 .or. M(5,5)<0.0d0 .or. 
+! !      &     M(6,6)<0.0d0)then 
+! ! !           write(911,*) 'TRUE'
+! !           ldum = .true. 
+! ! !         else 
+! ! !           write(911,*) 'FALSE'
+! !         endif 
+!         a(1) = abs(M(1,2))+abs(M(1,3))+abs(M(1,4))+abs(M(1,5))
+!      &        +abs(M(1,6))
+!         a(2) = abs(M(2,1))+abs(M(2,3))+abs(M(2,4))+abs(M(2,5))
+!      &        +abs(M(2,6))
+!         a(3) = abs(M(3,1))+abs(M(3,2))+abs(M(3,4))+abs(M(3,5))
+!      &        +abs(M(3,6))
+!         a(4) = abs(M(4,1))+abs(M(4,2))+abs(M(4,3))+abs(M(4,5))
+!      &        +abs(M(4,6))
+!         a(5) = abs(M(5,1))+abs(M(5,2))+abs(M(5,3))+abs(M(5,4))
+!      &        +abs(M(5,6))
+!         a(6) = abs(M(6,1))+abs(M(6,2))+abs(M(6,3))+abs(M(6,4))
+!      &        +abs(M(6,5))
+!         V(1) = M(1,1)
+!         V(2) = M(2,2)
+!         V(3) = M(3,3)
+!         V(4) = M(4,4)
+!         V(5) = M(5,5)
+!         V(6) = M(6,6)
+!         a(1:6) = V(1:6)-a(1:6)
+!         ddum = 1.0d8
+!         do i = 1,6
+!           if(a(i)<= 0.0d0)then 
+!             if(a(i)<ddum)then 
+!               ddum = a(i)
+!             endif 
+!           endif 
+!         enddo 
+
+! !         if(ddum<0.0d0)then 
+
+! !           write(916,*) 'TRUE'
+! !         else 
+! !           write(916,*) 'FALSE'
+! !         endif      
+
+         if(stabLC)then 
+! ! TEST
+! ! CONSTRUCTION DE M
+! !         do i = 1, 6
+! !           call DZEROS(6, M(i,1:6))
+! !           call DZEROS(6, M1(i,1:6))
+! !         enddo
+! !         call DZEROS(6, V)
+!         do i = 1, 6
+!           do j = 1, 6
+!             M(i,j) = elMat(i,j) + elMat(j,i)
+!           enddo
+!         enddo
+! ! CALCUL DES VALEURS PROPRES
+!         call DSYEV('N','U',6, M,6,V,M1,18,info)
+!         if(info==0)then
+!           ddum  = 1.0d6
+!           ddum1 = -1.0d6
+!           do i = 1, 6
+!             if(V(i)<ddum) ddum = V(i)
+!             if(V(i)>ddum1) ddum1 = V(i)
+!           enddo
+!           write(912,*) ddum
+!           write(913,*) ddum1
+!         endif
+!         if(elMat(1,1)<0.0d0 .or. elMat(2,2) <0.0d0 .or. elMat(3,3) < 0.0d0 
+!      &     .or. elMat(4,4)<0.0d0 .or. elMat(5,5)<0.0d0 .or. 
+!      &     elMat(6,6)<0.0d0)then 
+!           write(911,*) 'TRUE'
+!         else 
+!           write(911,*) 'FALSE'
+!         endif 
+
+
+        call VEOldroyldBTau
+     &    (
+     &  RW, ED, PhiU, nbPhiU, Uk, Tij, PhiTij, BkGradPhiTij, nbPhiTij, 
+     &  GradTijk, stabLCParam, lambda, nbQuad, weight, jac, buildMat, 
+     &  diff, elMat, elRHS, DG, err
+     &    )
+      
+        if(SUPG)then
+          call VESUPGOldroyldBTau
+     &      (
+     &    RW, ED, PhiU, nbPhiU, Uk, Tij, PhiTij, BkGradPhiTij, nbPhiTij, 
+     &    GradTijk, stabLCParam, lambda, nbQuad, weight, jac, elDim, 
+     &    buildMat, diff, elMat, elRHS, DG, err
+     &    )
+        endif
+      endif
 
       err = OK()
       return 

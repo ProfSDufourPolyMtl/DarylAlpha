@@ -217,6 +217,12 @@ class DarylDisplay:
 		self.A38                = dataFile.readline().replace ( "\n", "" )
 		self.A39                = dataFile.readline().replace ( "\n", "" )
 		self.A40                = dataFile.readline().replace ( "\n", "" )
+		self.VE_BETA            = dataFile.readline().replace ( "\n", "" )
+		self.VE_STABH           = dataFile.readline().replace ( "\n", "" )
+		self.VE_Element         = dataFile.readline().replace ( "\n", "" )
+		self.VE_ProjType        = dataFile.readline().replace ( "\n", "" )
+		self.VE_ProjType_CL     = dataFile.readline().replace ( "\n", "" )
+		self.VE_DVESS           = dataFile.readline().replace ( "\n", "" )
 
 # IMPRESSION DU FICHIER DATA
 	def printDataFile(self):
@@ -378,6 +384,12 @@ class DarylDisplay:
 		dataFile.write(self.A38.strip().upper()+'\n')
 		dataFile.write(self.A39.strip().upper()+'\n')
 		dataFile.write(self.A40.strip().upper()+'\n')
+		dataFile.write(self.VE_BETA.strip().upper()+'\n')
+		dataFile.write(self.VE_STABH.strip().upper()+'\n')
+		dataFile.write(self.VE_Element.strip().upper()+'\n')
+		dataFile.write(self.VE_ProjType.strip().upper()+'\n')
+		dataFile.write(self.VE_ProjType_CL.strip().upper()+'\n')
+		dataFile.write(self.VE_DVESS.strip().upper()+'\n')
 
 		dataFile.close()
 			
@@ -670,6 +682,7 @@ class DarylDisplay:
 		TREL=[];
 		EMEL=[];
 		PMEL=[];
+		VEEL=[];
 # EQUATIONS DE NAVIER-STOKES
 		elementTitle=urwid.Text( [('title',"ELEMENTS")])
 		StokesElementTitle=urwid.Text( [('warning',"   U-P")])
@@ -677,27 +690,23 @@ class DarylDisplay:
 		self.FD_Element2 = self.create_radio_button(NSEL, 'P2P1', self.FD_Element=='P2P1', self.FD_element_event)
 		self.FD_Element3 = self.create_radio_button(NSEL, 'P1+P0', self.FD_Element=='P1+P0', self.FD_element_event)
 		self.FD_Element4 = self.create_radio_button(NSEL, 'MINI', self.FD_Element=='MINI', self.FD_element_event)
-		ViscoelElementTitle=urwid.Text( [('warning',"  Tau")])
+		ViscoelElementTitle=urwid.Text( [('warning',"  deg(Tau) <= deg(U)")])
 		TiretTitle=urwid.Text( [('subtitle',"   -")])
-		VEElementTitle1=urwid.Text( [('subtitle',"  P1")])
-		VEElementTitle2=urwid.Text( [('subtitle',"  P2")])
+		self.VE_Element1 = self.create_radio_button(VEEL, 'P1', self.VE_Element=='P1', self.VE_element_event)
+		self.VE_Element2 = self.create_radio_button(VEEL, 'P2', self.VE_Element=='P2', self.VE_element_event)
+		# VEElementTitle1=urwid.Text( [('subtitle',"  P1")])
+		# VEElementTitle2=urwid.Text( [('subtitle',"  P2")])
 		
 		pile1 = urwid.Pile([
 		StokesElementTitle,
 		self.FD_Element4, 
 		self.FD_Element3, 
 		self.FD_Element2, 
-		self.FD_Element1],
-		focus_item=1)
-
-		pile11 = urwid.Pile([
+		self.FD_Element1,
 		ViscoelElementTitle,
-		TiretTitle,
-		TiretTitle,
-		VEElementTitle1,
-		VEElementTitle2])
-
-		output1 = urwid.Columns([pile1, pile11], 0, focus_column=0)
+		self.VE_Element1,
+		self.VE_Element2],
+		focus_item=1)
 		
 		
 # EQUATION DE LA CHALEUR 
@@ -740,7 +749,7 @@ class DarylDisplay:
 		self.PM_Element1],
 		focus_item=1)
 
-		output = urwid.Columns([output1, pile2, pile3, pile4, pile5], 0, focus_column=0)
+		output = urwid.Columns([pile1, pile2, pile3, pile4, pile5], 0, focus_column=0)
 		return output
 		
 
@@ -774,14 +783,26 @@ class DarylDisplay:
 	def Equations_Options_Settings(self):
 # EQUATIONS DE NAVIER-STOKES
 		VEMD = []
+		VEPT = []
+		VEPT1= []
 		FD_BoussRefTemp = self.create_edit("Approx. de Boussinesq temp. de ref.     : ", self.FD_BoussRefTemp, self.edit_FD_BoussRefTemp_event)
 		ViscoElTitle    = urwid.Text( [('warning',"Viscoelasticite")])
 		VEStabTitle 	= urwid.Text( [('subtitle',"Stabilisation")])
 		self.VE_SUPG_CheckBox=urwid.CheckBox("SUPG", self.VE_SUPG.upper()=='.TRUE.', False, on_state_change=self.set_VE_SUPG_event)
 		VEDGTitle 		= urwid.Text( [('subtitle',"Methode DG")])
 		self.VE_DG_CheckBox=urwid.CheckBox("DG", self.VE_DG.upper()=='.TRUE.', False, on_state_change=self.set_VE_DG_event)
-		VEParamTitle    = urwid.Text( [('subtitle',"Parametre (DVESS):")])
+		VEParamTitle    = urwid.Text( [('subtitle',"Stabilisation Stokes:")])
+		self.VE_DVESS_CheckBox=urwid.CheckBox("DVESS", self.VE_DVESS.upper()=='.TRUE.', False, on_state_change=self.set_VE_DVESS_event)
 		VE_alpha        = self.create_edit("alpha            : ", self.VE_alpha, self.edit_VE_alpha_event)
+		VEProjTitle     = urwid.Text( [('subtitle',"Type de projection:")])
+		self.VE_ProjType1  = self.create_radio_button(VEPT, 'DL2P', self.VE_ProjType =='DL2P', self.VE_ProjType_event)
+		self.VE_ProjType2  = self.create_radio_button(VEPT, 'GLOBAL-P1', self.VE_ProjType =='GLOBAL-P1', self.VE_ProjType_event)
+		VEParamTitle1    = urwid.Text( [('subtitle',"Stabilisation loi de comportement:")])
+		self.VE_STABH_CheckBox=urwid.CheckBox("DCLS", self.VE_STABH.upper()=='.TRUE.', False, on_state_change=self.set_VE_STABH_event)
+		VEProjTitle1     = urwid.Text( [('subtitle',"Type de projection:")])
+		self.VE_ProjTypeCL1  = self.create_radio_button(VEPT1, 'DL2P', self.VE_ProjType_CL =='DL2P', self.VE_ProjType_CL_event)
+		self.VE_ProjTypeCL2  = self.create_radio_button(VEPT1, 'GLOBAL-P1', self.VE_ProjType_CL =='GLOBAL-P1', self.VE_ProjType_CL_event)
+		VE_BETA         = self.create_edit("beta             : ", self.VE_BETA, self.edit_VE_BETA_event)
 		VEModelTitle    = urwid.Text( [('subtitle',"Modele")])
 		self.VE_MODEL1  = self.create_radio_button(VEMD, 'MAXWELL', self.FD_Viscoel_Model =='MAXWELL', self.FD_Viscoel_Model_event)
 		self.VE_MODEL2  = self.create_radio_button(VEMD, 'OLDROYD-B', self.FD_Viscoel_Model =='OLDROYD-B', self.FD_Viscoel_Model_event)
@@ -821,7 +842,7 @@ class DarylDisplay:
 		
 		EM_eps = self.create_edit("    eps : ", self.EM_eps, self.edit_EM_eps_event)
 		
-		pile1 = urwid.Pile([FD_BoussRefTemp, BlankTitle, ViscoElTitle,BlankTitle,VEStabTitle,self.VE_SUPG_CheckBox,BlankTitle,VEDGTitle,self.VE_DG_CheckBox,BlankTitle,VEParamTitle, VE_alpha, BlankTitle,VEModelTitle,self.VE_MODEL1,self.VE_MODEL2,self.VE_MODEL3,self.VE_MODEL4],focus_item=0)
+		pile1 = urwid.Pile([FD_BoussRefTemp, BlankTitle, ViscoElTitle,BlankTitle,VEStabTitle,self.VE_SUPG_CheckBox,BlankTitle,VEDGTitle,self.VE_DG_CheckBox,BlankTitle,VEParamTitle, self.VE_DVESS_CheckBox, VE_alpha, VEProjTitle, self.VE_ProjType1, self.VE_ProjType2, VEParamTitle1, self.VE_STABH_CheckBox,VEProjTitle1, self.VE_ProjTypeCL1, self.VE_ProjTypeCL2, VE_BETA, BlankTitle,VEModelTitle,self.VE_MODEL1,self.VE_MODEL2,self.VE_MODEL3,self.VE_MODEL4],focus_item=0)
 		pile3 = urwid.Pile([StabTitle, self.TR_SUPG_CheckBox, BlankTitle, DGTitle, self.TR_DG_CheckBox, BlankTitle, self.TR_DG_SL_CheckBox, self.TR_DG_SL_Type1, BlankTitle, ParamTitle, TR_eps, TR_DIFFTOL, TR_NbFluid, BlankTitle, TR_Recovery, SLF, DLF, QF, MR, DL2P], focus_item=4)
 		pile4 = urwid.Pile([self.EM_Mixte_CheckBox, BlankTitle, self.EM_Regularisee_CheckBox, EM_eps], focus_item=0)
 
@@ -844,13 +865,36 @@ class DarylDisplay:
 			self.VE_DG = '.true.'
 		else:
 			self.VE_DG = '.false.'
+
+	def set_VE_STABH_event(self, rb, state):
+		if state:
+			self.VE_STABH = '.true.'
+		else:
+			self.VE_STABH = '.false.'
+
+	def set_VE_DVESS_event(self, rb, state):
+		if state:
+			self.VE_DVESS = '.true.'
+		else:
+			self.VE_DVESS = '.false.'
 			
 	def edit_VE_alpha_event(self, w, text):
                 self.VE_alpha = text
+			
+	def edit_VE_BETA_event(self, w, text):
+                self.VE_BETA = text
 
 	def FD_Viscoel_Model_event(self, rb, state):
 		if state:
 			self.FD_Viscoel_Model  = rb.get_label()
+
+	def VE_ProjType_event(self, rb, state):
+		if state:
+			self.VE_ProjType  = rb.get_label()
+
+	def VE_ProjType_CL_event(self, rb, state):
+		if state:
+			self.VE_ProjType_CL  = rb.get_label()
 
 	def set_TR_SUPG_event(self, rb, state):
 		if state:
@@ -1817,7 +1861,7 @@ class DarylDisplay:
 		self.TR_Transport       = '.FALSE.'
 		self.TR_Element         = 'P1'
 		self.TR_External        = '.FALSE.'
-		self.TR_SUPG            = '.TRUE.'
+		self.TR_SUPG            = '.FALSE.'
 		self.TR_DG              = '.FALSE.'
 		self.TR_DG_SL           = '.FALSE.'
 		self.TR_DG_SL_Type      = 'ZHANG-SHU'
@@ -1915,7 +1959,13 @@ class DarylDisplay:
 		self.A37                = '1.0d0'
 		self.A38                = '1.0d0'
 		self.A39                = '1.0d0'
-		self.A40                = '1.0d0'
+		self.A40                = '1.0d0'	
+		self.VE_BETA            = '1.0d0'
+		self.VE_STABH           = '.FALSE.'	
+		self.VE_Element         = 'P1'
+		self.VE_ProjType        = 'GLOBAL-P1'
+		self.VE_ProjType_CL     = 'GLOBAL-P1'
+		self.VE_DVESS           = '.FALSE.'	
 		
 		
 #======================================================================#
