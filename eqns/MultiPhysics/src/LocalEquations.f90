@@ -414,33 +414,53 @@
           call VEPTTTau
      &    (
      &  RW, ED, PhiU, nbPhiU, Uk, Tij, Tijk, PhiTij, BkGradPhiTij, 
-     &  nbPhiTij, GradTijk, Adim(33), lambda, eps, eta, nbQuad, weight, 
-     &  jac, buildMat, diff, elMat, elRHS, DG, err
+     &  nbPhiTij, GradTijk, Adim(33), Adim(41), lambda, eps, eta, 
+     &  nbQuad, weight, jac, buildMat, diff, elMat, elRHS, DG, err
      &    )
 
           if(SUPG)then
             call VESUPGPTTTau
      &      (
      &    RW, ED, PhiU, nbPhiU, Uk, Tij, Tijk, PhiTij, BkGradPhiTij, 
-     &    nbPhiTij, GradTijk, Adim(33), lambda, eps, eta, nbQuad, 
-     &    weight, jac, elDim, buildMat, diff, elMat, elRHS, DG, err
+     &    nbPhiTij, GradTijk, Adim(33), Adim(41), lambda, eps, eta, 
+     &    nbQuad, weight, jac, elDim, buildMat, diff, elMat, elRHS, DG, 
+     &    err
      &      )
           endif
          
         case('GIESEKUS')
+! PARTIE Tij*Tij
           call VEGiesekusTau
      &    (
      &  RW, ED, PhiU, nbPhiU, Uk, Tij, Tijk, PhiTij, BkGradPhiTij, 
-     &  nbPhiTij, GradTijk, Adim(33), lambda, alpha, eta, nbQuad, 
-     &  weight, jac, buildMat, diff, elMat, elRHS, DG, err
+     &  nbPhiTij, GradTijk, Adim(33), Adim(41), lambda, alpha, eta, 
+     &  nbQuad, weight, jac, buildMat, diff, elMat, elRHS, DG, err
      &    )
           if(SUPG)then
             call VESUPGGiesekusTau
      &      (
      &  RW, ED, PhiU, nbPhiU, Uk, Tij, Tijk, PhiTij, BkGradPhiTij, 
-     &  nbPhiTij, GradTijk, Adim(33), lambda, alpha, eta, nbQuad, 
-     &  weight, jac, elDim, buildMat, diff, elMat, elRHS, DG, err
+     &  nbPhiTij, GradTijk, Adim(33), Adim(41), lambda, alpha, eta, 
+     &  nbQuad, weight, jac, elDim, buildMat, diff, elMat, elRHS, DG, 
+     &  err
      &      )
+          endif
+
+! PARTIE Tij
+          call VEOldroyldBTau
+     &    (
+     &  RW, ED, PhiU, nbPhiU, Uk, Tij, PhiTij, BkGradPhiTij, nbPhiTij, 
+     &  GradTijk, Adim(33), lambda, nbQuad, weight, jac, buildMat, diff, 
+     &  elMat, elRHS, DG, err
+     &    )
+      
+          if(SUPG)then
+            call VESUPGOldroyldBTau
+     &      (
+     &    RW, ED, PhiU, nbPhiU, Uk, Tij, PhiTij, BkGradPhiTij, nbPhiTij, 
+     &    GradTijk, Adim(33), lambda, nbQuad, weight, jac, elDim, 
+     &    buildMat, diff, elMat, elRHS, DG, err
+     &    )
           endif
                   
         case default      
@@ -448,116 +468,8 @@
           call WriteErrMessage(err,'Model Viscoelastic')
           return 
       end select
-! ! TEST
-! ! CONSTRUCTION DE M
-!         do i = 1, 6
-!           call DZEROS(6, M(i,1:6))
-!           call DZEROS(6, M1(i,1:6))
-!         enddo
-!         call DZEROS(6, V)
-!         do i = 1, 6
-!           do j = 1, 6
-!             M(i,j) = elMat(i,j) + elMat(j,i)
-!             if(i==j)then
-!               write(915,*) M(i,j)
-!               M(i,j) = M(i,j) - 1.0d-1
-!             endif 
-!           enddo
-!         enddo
-! ! CALCUL DES VALEURS PROPRES
-!         ldum = .FALSE. 
-!         call DSYEV('N','U',6, M,6,V,M1,18,info)
-!         if(info==0)then
-!           ddum  = 1.0d6
-!           ddum1 = -1.0d6
-!           do i = 1, 6
-!             if(V(i)<ddum) ddum = V(i)
-!             if(V(i)>ddum1) ddum1 = V(i)
-!           enddo
-!           if(ddum < 0.0d0) ldum = .TRUE.
-! !           write(912,*) ddum
-! !           write(913,*) ddum1
-!         endif
 
-
-! !         ldum = .false.
-! !         if(M(1,1)<0.0d0 .or. M(2,2) <0.0d0 .or. M(3,3) < 0.0d0 
-! !      &     .or. M(4,4)<0.0d0 .or. M(5,5)<0.0d0 .or. 
-! !      &     M(6,6)<0.0d0)then 
-! ! !           write(911,*) 'TRUE'
-! !           ldum = .true. 
-! ! !         else 
-! ! !           write(911,*) 'FALSE'
-! !         endif 
-!         a(1) = abs(M(1,2))+abs(M(1,3))+abs(M(1,4))+abs(M(1,5))
-!      &        +abs(M(1,6))
-!         a(2) = abs(M(2,1))+abs(M(2,3))+abs(M(2,4))+abs(M(2,5))
-!      &        +abs(M(2,6))
-!         a(3) = abs(M(3,1))+abs(M(3,2))+abs(M(3,4))+abs(M(3,5))
-!      &        +abs(M(3,6))
-!         a(4) = abs(M(4,1))+abs(M(4,2))+abs(M(4,3))+abs(M(4,5))
-!      &        +abs(M(4,6))
-!         a(5) = abs(M(5,1))+abs(M(5,2))+abs(M(5,3))+abs(M(5,4))
-!      &        +abs(M(5,6))
-!         a(6) = abs(M(6,1))+abs(M(6,2))+abs(M(6,3))+abs(M(6,4))
-!      &        +abs(M(6,5))
-!         V(1) = M(1,1)
-!         V(2) = M(2,2)
-!         V(3) = M(3,3)
-!         V(4) = M(4,4)
-!         V(5) = M(5,5)
-!         V(6) = M(6,6)
-!         a(1:6) = V(1:6)-a(1:6)
-!         ddum = 1.0d8
-!         do i = 1,6
-!           if(a(i)<= 0.0d0)then 
-!             if(a(i)<ddum)then 
-!               ddum = a(i)
-!             endif 
-!           endif 
-!         enddo 
-
-! !         if(ddum<0.0d0)then 
-
-! !           write(916,*) 'TRUE'
-! !         else 
-! !           write(916,*) 'FALSE'
-! !         endif      
-
-         if(stabLC)then 
-! ! TEST
-! ! CONSTRUCTION DE M
-! !         do i = 1, 6
-! !           call DZEROS(6, M(i,1:6))
-! !           call DZEROS(6, M1(i,1:6))
-! !         enddo
-! !         call DZEROS(6, V)
-!         do i = 1, 6
-!           do j = 1, 6
-!             M(i,j) = elMat(i,j) + elMat(j,i)
-!           enddo
-!         enddo
-! ! CALCUL DES VALEURS PROPRES
-!         call DSYEV('N','U',6, M,6,V,M1,18,info)
-!         if(info==0)then
-!           ddum  = 1.0d6
-!           ddum1 = -1.0d6
-!           do i = 1, 6
-!             if(V(i)<ddum) ddum = V(i)
-!             if(V(i)>ddum1) ddum1 = V(i)
-!           enddo
-!           write(912,*) ddum
-!           write(913,*) ddum1
-!         endif
-!         if(elMat(1,1)<0.0d0 .or. elMat(2,2) <0.0d0 .or. elMat(3,3) < 0.0d0 
-!      &     .or. elMat(4,4)<0.0d0 .or. elMat(5,5)<0.0d0 .or. 
-!      &     elMat(6,6)<0.0d0)then 
-!           write(911,*) 'TRUE'
-!         else 
-!           write(911,*) 'FALSE'
-!         endif 
-
-
+      if(stabLC)then 
         call VEOldroyldBTau
      &    (
      &  RW, ED, PhiU, nbPhiU, Uk, Tij, PhiTij, BkGradPhiTij, nbPhiTij, 
@@ -573,11 +485,154 @@
      &    buildMat, diff, elMat, elRHS, DG, err
      &    )
         endif
+        
       endif
 
       err = OK()
       return 
       end subroutine Viscoelastic 
+!======================================================================!
+! EQUATION DE LA VISCOELASTICITE POUR LA CONFORMATION EN LOG           !
+!======================================================================!  
+      subroutine ViscoelasticConfLog
+     &   (
+     &   RW, ED, Sij, dSijdt, FaceDDL, PhiTij, PhiTij2D, inflowFace, 
+     &   BkGradPhiTij, nbPhiTij, Sijk, dSijkdt, GradSijk, PhiU, 
+     &   BkGradPhiU, nbPhiU, Uk, GradUk, FaceUk, UNI, unsteady, Cj,  
+     &   time, Forcek, SUPG, DG, Adim, lambda,  
+     &   lambda2D, eta, eps, alpha, nbQuad, Weight, jac, elDim, 
+     &   elNbFace, FaceNormal, nbQuad2D, Weight2D, FaceJac2D, buildmat, 
+     &   diff, elMat, elRHS, err
+     &   )
+      implicit none
+! ARGUMENTS
+      type(VEResiduWorkspace), intent(inout)          :: RW
+      type(ElementData), intent(in)                   :: ED
+      double precision, dimension(:,:,:), intent(in)  :: Sij
+      double precision, dimension(:,:,:), intent(in)  :: dSijdt
+      double precision, dimension(:,:,:,:), intent(in):: FaceDDL
+      double precision, dimension(:,:), intent(in)    :: PhiTij
+      double precision, dimension(:,:,:), intent(in)  :: PhiTij2D
+      logical, dimension(:), intent(in)               :: inflowFace
+      double precision, dimension(:,:,:), intent(in)  :: BkGradPhiTij
+      integer, intent(in)                             :: nbPhiTij
+      double precision, dimension(:,:,:), intent(in)  :: Sijk 
+      double precision, dimension(:,:,:), intent(in)  :: dSijkdt
+      double precision, dimension(:,:,:,:), intent(in):: GradSijk
+      double precision, dimension(:,:), intent(in)    :: PhiU
+      double precision, dimension(:,:,:), intent(in)  :: BkGradPhiU
+      double precision, dimension(:,:), intent(in)    :: Uk
+      double precision, dimension(:,:,:), intent(in)  :: GradUk
+      double precision, dimension(:,:,:), intent(in)  :: FaceUk
+      integer, intent(in)                             :: nbPhiU
+      type(NodalInterp), intent(in)                   :: UNI
+      logical, intent(in)                             :: unsteady
+      double precision, intent(in)                    :: Cj
+      double precision, intent(in)                    :: time
+      double precision, dimension(:,:,:), intent(in)  :: Forcek
+      logical, intent(in)                             :: SUPG
+      logical, intent(in)                             :: DG 
+      double precision, dimension(:), intent(in)      :: Adim
+      double precision, dimension(:), intent(in)      :: lambda 
+      double precision, dimension(:,:), intent(in)    :: lambda2D
+      double precision, dimension(:), intent(in)      :: eta 
+      double precision, dimension(:), intent(in)      :: eps 
+      double precision, dimension(:), intent(in)      :: alpha 
+      integer, intent(in)                             :: nbQuad
+      double precision, dimension(:), intent(in)      :: weight
+      double precision, intent(in)                    :: jac
+      double precision, dimension(:), intent(in)      :: elDim
+      integer, intent(in)                             :: elNbFace
+      double precision, dimension(:,:), intent(in)    :: FaceNormal
+      integer, intent(in)                             :: nbQuad2D
+      double precision, dimension(:), intent(in)      :: Weight2D
+      double precision, dimension(:), intent(in)      :: FaceJac2D
+      logical, intent(in)                             :: buildMat
+      logical, intent(in)                             :: diff
+      double precision, dimension(:,:), intent(inout) :: elMat
+      double precision, dimension(:), intent(inout)   :: elRHS
+      integer, intent(out)                            :: err   
+
+! VARIABLES 
+      integer                                         :: j,i
+      integer                                         :: n 
+      character(len=16)                               :: buffer  
+      double precision, dimension(6,6)                :: M 
+      double precision, dimension(18,18)              :: M1 
+      double precision, dimension(6)                  :: V
+      integer                                         :: info
+      double precision                                :: ddum 
+      double precision                                :: ddum1
+      double precision, dimension(6)                  :: a
+      double precision                                :: sigma 
+      logical                                         :: ldum 
+
+! CONSTRUCTION DU SYSTEME ELEMENTAIRE ELEMENTAIRE 
+! LE TERME TRANSITOIRE
+      if(unsteady)then 
+        call VETimeMassTauLC
+     &  (
+     &  RW, ED, dSijdt, PhiTij, nbPhiTij, Cj, Adim(30), nbQuad, 
+     &  weight, jac,buildMat, diff, elMat, elRHS, DG, err
+     &  )
+         
+        if(SUPG)then
+          call VESUPGTimeMassTauLC
+     &    (
+     &    RW, ED, PhiU, nbPhiU, dSijdt, PhiTij, BkGradPhiTij, nbPhiTij, 
+     &    Uk, dSijkdt, Cj, Adim(30), nbQuad, weight, jac, elDim, 
+     &    buildMat, diff, elMat, elRHS, DG, err
+     &    )
+        endif         
+      endif
+
+! LE TERME DE CONVECTION
+      call VEConvecTauLC
+     &  (
+     &  RW, ED, PhiU, nbPhiU, Uk, Sij, PhiTij, BkGradPhiTij, nbPhiTij, 
+     &  GradSijk, Adim(31), nbQuad, weight, jac, buildMat, diff, 
+     &  elMat, elRHS, DG, err
+     &  )
+     
+      if(SUPG)then
+        call VESUPGConvecTauLC
+     &  (
+     &  RW, ED, PhiU, nbPhiU, UNI, Sij, BkGradPhiTij, nbPhiTij, Uk,  
+     &  GradSijk, Adim(31), nbQuad, weight, jac, elDim,  
+     &  buildMat, diff, elMat, elRHS, DG, err
+     &  )
+      endif
+
+! LE FLUX NUMERIQUE
+      if(DG)then
+        call VENumFluxTijLC
+     &  (
+     &  RW, ED, Sij, FaceDDL, PhiTij2D, nbPhiTij, FaceUk, inflowFace,   
+     &  Adim(31), lambda2D, elNbFace, FaceNormal, nbQuad2D, weight2D,  
+     &  FaceJac2D, elMat, elRHS, err
+     &  )
+      endif
+
+! LE TERME RHS DE LA CONFORMATION EN LOG 
+      call VEForce
+     &  (
+     &  RW, ED, PhiTij, nbPhiTij, Forcek, 1.0d0, nbQuad, 
+     &  weight, jac, buildMat, diff, elMat, elRHS, DG, err
+     &  )
+
+      if(SUPG)then 
+        call VESUPGForce
+     &    (
+     &    RW, ED, PhiTij, BkGradPhiTij, nbPhiTij, PhiU, nbPhiU, Uk, 
+     &    Forcek, 1.0d0, nbQuad, weight, jac, elDim, 
+     &    buildMat, diff, elMat, elRHS, DG, err
+     &    )
+      endif  
+
+
+      err = OK()
+      return 
+      end subroutine ViscoelasticConfLog
 !======================================================================!
 ! EQUATION DE LA CHALEUR                                               !
 !======================================================================!      
@@ -1006,7 +1061,7 @@
       return
       end subroutine EddyCurrent
 !======================================================================!
-! EQUATION DE DARCY                                            !
+! EQUATION DE DARCY                                                    !
 !======================================================================!  
       subroutine PorousMedia
      &  (
@@ -1236,8 +1291,157 @@
       
       err = OK()
       return 
-      end subroutine PMTransport 
+      end subroutine PMTransport            
+!======================================================================!
+! EQUATION DE MAXWELL RELAXEE                                          !
+!======================================================================!
+      subroutine MaxwellRelaxeeDG 
+     &   (
+     &   RW, ED, B, dBdt, PhiB, BkGradPhiB, nbPhiB, Bk, dBkdt, FaceDDLB,  
+     &   PhiB2D, E, dEdt, PhiE, BkGradPhiE, nbPhiE, Ek, FaceDDLE,PhiE2D, 
+     &   PhiU, BkGradPhiU, nbPhiU, Uk, GradUk, EMmuk, EMrhok, EMmuk2D, 
+     &   EMrhok2D, unsteady, Cj, time, Ohm, ExtForce, Forcek, Adim, 
+     &   nbQuad, Weight, jac, elNbFace, FaceNormal, nbQuad2D, Weight2D,  
+     &   FaceJac2D, BndFace, buildmat, diff, elMat, elRHS, err
+     &   )
+      implicit none 
+! ARGUMENTS
+      type(EMResiduWorkspace), intent(inout)          :: RW
+      type(ElementData), intent(in)                   :: ED
+      double precision, dimension(:), intent(in)      :: B
+      double precision, dimension(:), intent(in)      :: dBdt
+      double precision, dimension(:,:), intent(in)    :: PhiB
+      double precision, dimension(:,:,:), intent(in)  :: BkGradPhiB
+      integer, intent(in)                             :: nbPhiB
+      double precision, dimension(:,:), intent(in)    :: Bk
+      double precision, dimension(:,:), intent(in)    :: dBkdt 
+      double precision, dimension(:,:,:), intent(in)  :: FaceDDLB 
+      double precision, dimension(:,:,:), intent(in)  :: PhiB2D
+      double precision, dimension(:), intent(in)      :: E
+      double precision, dimension(:), intent(in)      :: dEdt
+      double precision, dimension(:,:), intent(in)    :: PhiE 
+      double precision, dimension(:,:,:), intent(in)  :: BkGradPhiE
+      integer, intent(in)                             :: nbPhiE
+      double precision, dimension(:,:), intent(in)    :: Ek 
+      double precision, dimension(:,:,:), intent(in)  :: FaceDDLE 
+      double precision, dimension(:,:,:), intent(in)  :: PhiE2D
+      double precision, dimension(:,:), intent(in)    :: PhiU
+      double precision, dimension(:,:,:), intent(in)  :: BkGradPhiU
+      integer, intent(in)                             :: nbPhiU
+      double precision, dimension(:,:), intent(in)    :: Uk
+      double precision, dimension(:,:,:), intent(in)  :: GradUk
+      double precision, dimension(:), intent(in)      :: EMmuk
+      double precision, dimension(:), intent(in)      :: EMrhok
+      double precision, dimension(:,:), intent(in)    :: EMmuk2D
+      double precision, dimension(:,:), intent(in)    :: EMrhok2D
+      logical, intent(in)                             :: unsteady
+      double precision, intent(in)                    :: Cj
+      double precision, intent(in)                    :: time
+      logical, intent(in)                             :: Ohm 
+      logical, intent(in)                             :: ExtForce
+      double precision, dimension(:,:), intent(in)    :: Forcek
+      double precision, dimension(:), intent(in)      :: Adim
+      integer, intent(in)                             :: nbQuad
+      double precision, dimension(:), intent(in)      :: weight
+      double precision, intent(in)                    :: jac
+      integer, intent(in)                             :: elNbFace
+      double precision, dimension(:,:), intent(in)    :: FaceNormal
+      integer, intent(in)                             :: nbQuad2D
+      double precision, dimension(:), intent(in)      :: Weight2D
+      double precision, dimension(:), intent(in)      :: FaceJac2D
+      logical, dimension(:), intent(in)               :: BndFace
+      logical, intent(in)                             :: buildMat
+      logical, intent(in)                             :: diff
+      double precision, dimension(:,:), intent(inout) :: elMat
+      double precision, dimension(:), intent(inout)   :: elRHS
+      integer, intent(out)                            :: err 
+
+      integer   :: i, j
+
+! CONSTRUCTION DU SYSTEME ELEMENTAIRE ELEMENTAIRE 
+! LE TERME TRANSITOIRE
+      if(unsteady) then
+        call EMTimeMassB
+     &  (
+     &  RW, ED, dBdt, PhiB, nbPhiB, Cj, Adim(42), nbQuad, 
+     &  weight, jac, buildMat, diff, elMat, elRHS, err
+     &  )
+      endif
+!         call EMMassB
+!      &  (
+!      &  RW, ED, B, PhiB, nbPhiB, Adim(42), nbQuad, 
+!      &  weight, jac, buildMat, diff, elMat, elRHS, err
+!      &  )
+      
+! LE TERME DE CurlE 
+      call EMCurlE
+     &     (
+     &  RW, ED, B, PhiB, nbPhiB, E, BkGradPhiE, nbPhiE, Adim(43),  
+     &  nbQuad, weight, jac, buildMat, diff, elMat, elRHS, err
+     &     )
+
+
+
+! LE TERME DE MASSE E 
+!       call EMTimeMassE
+!      &  (
+!      &  RW, ED, dEdt, PhiE, nbPhiE, nbPhiB, Cj, Adim(44), nbQuad, 
+!      &  weight, jac, buildMat, diff, elMat, elRHS, err
+!      &  )
+
+      call EMMassE
+     &  (
+     &  RW, ED, E, PhiE, nbPhiE, nbPhiB, Adim(44), nbQuad, 
+     &  weight, jac, buildMat, diff, elMat, elRHS, err
+     &  )
+
+! LE TERME DE CurlB 
+      call EMCurlB
+     &  (
+     &  RW, ED, B, BkGradPhiB, nbPhiB, E, PhiE, nbPhiE, EMrhok, EMmuk,  
+     &  Adim(45) ,nbQuad, weight, jac, buildMat, diff, elMat, elRHS, 
+     &  err
+     &  )
+ 
+! FLUX NUMERIQUE ASSOCIE AU CHAMP MAGNETIQUE (1er EQ)
+      call EMNumFluxB
+     &  (
+     &  RW, ED, B, FaceDDLB, PhiB2D, nbPhiB, E, FaceDDLE, PhiE2D,  
+     &  nbPhiE, Adim(43), elNbFace, FaceNormal, nbQuad2D, weight2D,   
+     &  FaceJac2D, BndFace, elMat, elRHS, err
+     &  )
+! FLUX NUMERIQUE ASSOCIE AU CHAMP ELECTRIQUE (2e EQ)
+      call EMNumFluxE
+     &  (
+     &  RW, ED, B, FaceDDLB, PhiB2D, nbPhiB, E, FaceDDLE, PhiE2D,  
+     &  nbPhiE, Adim(45), EMrhok2D, EMmuk2D, elNbFace, FaceNormal,  
+     &  nbQuad2D, weight2D, FaceJac2D, BndFace, elMat, elRHS, err
+     &  )
+      
+! ! FORCE D'OHM (MHD) 
+! ! NOTE : SEULEMENT MU CONSTANTE EST GEREE 
+!       if(Ohm)then 
+!          call EMOhm
+!      &   (
+!      &   RW, ED, PhiU, BkGradPhiU, nbPhiU, Uk, GradUk, BkPsiH, 
+!      &   BkGradPsiH, nbPsiH, Hk, GradHk, EMmuk, Adim(25), nbQuad, 
+!      &   weight, jac, buildMat, diff, elMat, elRHS, err
+!      &   )
+!       endif
+      
+! TERME SOURCE OU DE FORCE EXTERNE
+      if(ExtForce)then 
+        call EMForceDG
+     &  (
+     &  RW, ED, PhiB, nbPhiB, Forcek, Adim(26), nbQuad, weight, jac, 
+     &  buildMat, diff, elMat, elRHS, err
+     &  )
+      endif
+
+      err = OK()
+      return
+      end subroutine MaxwellRelaxeeDG
 !======================================================================!
 !                                                                      !
-!======================================================================!            
+!======================================================================! 
       end module LocalEquationsMod

@@ -794,7 +794,6 @@
          call WriteErrMessage(err, from)
          return
       endif
-      
       if(Domain <= 0 .or. Fluid <= 0)then 
          err = DOMAIN_ERR()
          call WriteErrMessage(err, from)

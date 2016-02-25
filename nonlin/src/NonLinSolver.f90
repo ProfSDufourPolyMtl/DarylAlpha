@@ -35,7 +35,7 @@
       integer, parameter, private               :: CONVERGENCE = 100
       integer, parameter, private               :: DIVERGENCE  = 101
       integer, parameter, private               :: GOON        = 102
-      integer, parameter, private               :: STATIONARY  = 100
+      integer, parameter, private               :: STATIONARY  = 103
       integer, parameter, private               :: DGDIM       = 128
 
 !======================================================================!
@@ -189,6 +189,7 @@
       logical                                      :: StabLC 
       character(len=16)                            :: ProjTypeLC
       double precision                             :: StabLCParam
+      logical                                      :: isConfLog
       
       logical                                      :: Heat
       character(len=8)                             :: HTElType
@@ -218,6 +219,8 @@
       logical                                      :: EMMixed
       logical                                      :: EMRegul
       double precision                             :: EMeps
+      logical                                      :: EMDG 
+      character(len=8)                             :: EMDGElType
 
       logical                                      :: Darcy 
       character(len=8)                             :: PMElType 
@@ -261,12 +264,13 @@
       integer                                      :: DGmaxIter
       
       integer                                      :: PrecDeg
-      double precision, dimension(40)              :: Adim
+      double precision, dimension(45)              :: Adim
       logical, dimension(25)                       :: OptVar
       
       integer                                      :: nbElTag
       double precision                             :: ddum
       integer                                      :: idum 
+      logical                                      :: ldum 
       integer                                      :: i
       integer                                      :: ProjDim
   
@@ -312,13 +316,13 @@
      &  HTViscDiss, HTJoule, HTExtForce, HTSUPG, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps,  
      &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm,   
-     &  EMExtForce, EMMixed, EMRegul, EMeps, Darcy, PMElType,  
-     &  PMExtForce, PMPorosite, Turbulence, TurbViscModel, TurbViscCS, 
-     &  TurbViscDelta, Unsteady, TimeScheme, maxTimeStep, order, 
-     &  adapt, dtMax, dtMin, dtRtol, dtAtol, solver, krylov, pkrylov, 
-     &  LPrecond, LPType, RPrecond, RPType, reordering, Maxfil, maxtol, 
-     &  atol, MaxPicard, MaxNewton, SolTol, ResTol, DGSolTol, DGResTol, 
-     &  DGmaxIter, PrecDeg, Adim, OptVar, err
+     &  EMExtForce, EMMixed, EMRegul, EMeps, EMDG, EMDGElType, Darcy,  
+     &  PMElType, PMExtForce, PMPorosite, Turbulence, TurbViscModel, 
+     &  TurbViscCS, TurbViscDelta, Unsteady, TimeScheme, maxTimeStep, 
+     &  order, adapt, dtMax, dtMin, dtRtol, dtAtol, solver, krylov, 
+     &  pkrylov, LPrecond, LPType, RPrecond, RPType, reordering, Maxfil, 
+     &  maxtol, atol, MaxPicard, MaxNewton, SolTol, ResTol, DGSolTol, 
+     &  DGResTol, DGmaxIter, PrecDeg, Adim, OptVar, err
      &  )
 ! ALLOCATION ET INITIALISATION DES MODULES
       write(IOS_STDOUT,'(a)') 
@@ -351,11 +355,15 @@
          return
       endif
 
+      isConfLog = .false.
+      if(FDViscoelForm=='LOG-CONFORMATION') isConfLog = .true. 
+
       call ElementInitialize
      &  (
-     &  NLS%ED, Stokes, FDElType, FDViscoel, FDVEDG, VEElType, Heat,  
-     &  HTElType, Transport, TRDG, TRnbFluid, TRElType, Maxwell, 
-     &  EMElType, EMMixed, Darcy, PMElType, err
+     &  NLS%ED, Stokes, FDElType, FDViscoel, FDVEDG, VEElType,  
+     &  isConfLog, Heat, HTElType, Transport, TRDG, TRnbFluid, 
+     &  TRElType, Maxwell, EMElType, EMMixed, EMDG, EMDGElType, 
+     &  Darcy, PMElType, err
      &  )
       if(err /= 0) stop
       
@@ -372,8 +380,8 @@
       endif
 
       NLS%DG = .false.
-      if(FDViscoel .or. Transport)then 
-        if(TRDG .or. FDVEDG) NLS%DG = .true.
+      if(FDViscoel .or. Transport .or. Maxwell)then 
+        if(TRDG .or. FDVEDG .or. EMDG) NLS%DG = .true.
       endif 
 
       call meshInitialize
@@ -471,8 +479,8 @@
      &  Stokes, 
      &  FDConvection, FDViscoel, FDGravity, FDCentrifugal, FDCoriolis, 
      &  FDCapForce, FDLorentz, FDExtForce, FDBoussinesq, FDBoussRefTemp, 
-     &  FDVESUPG, FDVEDG, isDVESS, DVESSParam, FDViscoelModel, ProjType,  
-     &  StabLC, ProjTypeLC, StabLCParam,
+     &  FDVESUPG, FDVEDG, isDVESS, DVESSParam, FDViscoelModel, 
+     &  isConfLog, ProjType, StabLC, ProjTypeLC, StabLCParam,
      &  
      &  Heat, 
      &  HTConvection, HTViscDiss, HTJoule, HTExtForce, HTSUPG, 
@@ -482,7 +490,7 @@
      &  TRFDIFFTOL, TRrecovery, TRnbFluid,
      &  
      &  Maxwell, 
-     &  EMOhm, EMExtForce, EMMixed, EMRegul, EMeps,
+     &  EMOhm, EMExtForce, EMMixed, EMRegul, EMeps, EMDG, 
      &
      &  Darcy, PMExtForce, PMPorosite,
      &  
@@ -517,8 +525,12 @@
       NLS%DGSOLTol       = DGSolTol
       NLS%DGResTol       = DGResTol 
       NLS%DGMaxIter      = DGMaxIter
+      NLS%DGResNRMP      = 0.0d0         
+      NLS%DGdSNRMP       = 0.0d0
+      NLS%DGdSNRMINF     = 0.0d0
       NLS%Galerkin       = .false.
-      if(Stokes .or. Heat .or. TRSUPG .or. Darcy .or. Maxwell)
+      ldum = (Maxwell .and. .not. EMDG)
+      if(Stokes .or. Heat .or. TRSUPG .or. Darcy .or. ldum)
      &                 NLS%Galerkin = .true.
       NLS%nbElement = getMeshNbElement(NLS%MD, err)
       if(err==0) allocate(NLS%DGElCheck(NLS%nbElement), stat=err)
@@ -1443,7 +1455,7 @@
 ! TEMPORAIRE 
             NewtonFailure = .false.
             
-! CALCUL DU DEPLAMXEENT DE F
+! CALCUL DU DEPLACEMENT DE F
             if(.not. NLS%RESTART)then
 ! ECRITURE DE LA SOLUTION
                call NLSWriteSolution(NLS, './sol/iter', err)
@@ -1678,7 +1690,7 @@
       message = ''
 
 ! ANALYSE DE CONVERGENCE 
-!       call computeError(NLS%MP, NLS%SOL(1)%DP, err) ! debug
+      call computeError(NLS%MP, NLS%SOL(1)%DP, err) ! debug
        
 
       call WriteSolution
@@ -1770,7 +1782,6 @@
                   dSOLNRMINF = 0.0d0
                   SOLNRMP    = 0.0d0
                   ResNRMP  = 0.0d0
-
 
 ! MIS-A-JOUR DE LA DERIVEE EN TEMPS
          if(NLS%unsteady) call TimeSchemeDiff

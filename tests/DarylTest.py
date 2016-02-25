@@ -63,8 +63,8 @@ def CompareProblemSolution(problem, res):
 def DarylTestMain():
 
 	#os.remove('compare.res')
-	NSProblem     = ['poisplan', 'poisplan_debit', 'poisVisco', 'poisViscoDG', 'poisViscoUnstd']
-	NSEquation    = ['problem' , 'problem'       , 'problem'  , 'problem'    , 'problem'       ]
+	NSProblem     = ['poisplan', 'poisplan_debit', 'poisVisco', 'poisViscoDG', 'poisViscoUnstd', 'viscoConfLog']
+	NSEquation    = ['problem' , 'problem'       , 'problem'  , 'problem'    , 'problem'       , 'problem'     ]
 	
 	HTProblem     = ['heat'   , 'heatUnstdDiff', 'heatConvect', 'boussNatConv']
 	HTEquation    = ['problem', 'problem'      , 'problem'    , 'problem'     ]
@@ -73,14 +73,14 @@ def DarylTestMain():
 	TREquation    = ['problem'  ,  'problem'    , 'problem'  , 'problem'   ,'problem'        , 'problem'    , 'problem']
 
 	
-	MXProblem     = ['maxwell', 'ampere' , 'ampere_current']
-	MXEquation    = ['problem', 'problem', 'problem'   ]
+	MXProblem     = ['maxwell', 'ampere' , 'ampere_current', 'maxwellDGP1P1', 'maxwellDGP2P1', 'maxwellDGP2P2']
+	MXEquation    = ['problem', 'problem', 'problem'       , 'problem'      , 'problem'      , 'problem'      ]
 
 	DCProblem     = ['darcy']
 	DCEquation    = ['problem']
 	
-	MixedProblem  = ['laplace', 'pois2fluids', 'pois3fluids', 'pois2fluidsDG', 'pois3fluidsDG', 'darcyTransport']
-	MixedEquation = ['problem', 'problem'    , 'problem'	 , 'problem'	  , 'problem'     , 'problem'       ]
+	MixedProblem  = ['laplace', 'pois2fluids', 'pois3fluids', 'pois2fluidsDG', 'pois3fluidsDG', 'darcyTransport', 'laplaceVN', 'laplaceVNConfLog']
+	MixedEquation = ['problem', 'problem'    , 'problem'	 , 'problem'	  , 'problem'     , 'problem'       , 'problem'  , 'problem']
 
 	
 	problem  = []

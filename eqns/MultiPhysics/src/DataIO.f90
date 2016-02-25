@@ -40,8 +40,8 @@
      &  HTViscDiss, HTJoule, HTExtForce, HTSUPG, Transport, TRElType, 
      &  TRExtForce, TRMasse, TRSUPG, TRDG, TRDGSL, TRDGSLType, TReps, 
      &  TRFDIFFTOL, TRrecovery, TRnbFluid, Maxwell, EMElType, EMOhm,   
-     &  EMExtForce, EMMixed, EMRegul, EMeps, Darcy, PMElType, 
-     &  PMExtForce, PMPorosite, Turbulence, TurbViscModel,  
+     &  EMExtForce, EMMixed, EMRegul, EMeps, EMDG, EMDGElType, Darcy, 
+     &  PMElType, PMExtForce, PMPorosite, Turbulence, TurbViscModel,  
      &  TurbViscCS, TurbViscDelta, Unsteady, TimeScheme, maxTimeStep,  
      &  order, adapt, dtMax, dtMin, dtRtol, dtAtol, solver, krylov, 
      &  pkrylov, LPrecond, LPType, RPrecond, RPType, reordering, Maxfil, 
@@ -102,6 +102,8 @@
       logical, intent(out)                         :: EMMixed
       logical, intent(out)                         :: EMRegul
       double precision, intent(out)                :: EMeps
+      logical, intent(out)                         :: EMDG 
+      character(len=*), intent(out)                :: EMDGElType
 
       logical, intent(out)                         :: Darcy 
       character(len=*), intent(out)                :: PMElType 
@@ -324,6 +326,13 @@
       read(IOS_DATA, *) ProjTypeLC
       read(IOS_DATA, *) isDVESS
       read(IOS_DATA, *) PMPorosite
+      read(IOS_DATA, *) Adim(41)
+      read(IOS_DATA, *) EMDG 
+      read(IOS_DATA, *) Adim(42)
+      read(IOS_DATA, *) Adim(43)
+      read(IOS_DATA, *) Adim(44)
+      read(IOS_DATA, *) Adim(45)
+      read(IOS_DATA, *) EMDGElType
       
       close(IOS_DATA)
 

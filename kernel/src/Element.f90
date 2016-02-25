@@ -19,7 +19,7 @@
 !                 VARIABLES, CONSTANTES ET STRUCTURES                  !
 !----------------------------------------------------------------------!
 ! CONSTANTE CONTENANT LE NOMBRE MAXIMAL DE DEGRE DE LIBERTE LOCAL.
-      integer, parameter                        :: MAXNBELDOF     = 128
+      integer, parameter                        :: MAXNBELDOF     = 256
       integer, parameter                        :: MAXVARDOF      = 45
       integer, parameter                        :: MAXELVAR       = 32
 
@@ -192,6 +192,42 @@
 
       case('U')
          getVarID = 17  
+
+      case('S11')
+         getVarID = 18
+
+      case('S12') 
+         getVarID = 19
+
+      case('S13')
+         getVarID = 20
+
+      case('S22')
+         getVarID = 21
+
+      case('S23')
+         getVarID = 22
+
+      case('S33')
+         getVarID = 23  
+
+      case('B1')
+         getVarID = 24
+
+      case('B2')
+         getVarID = 25
+
+      case('B3')
+         getVarID = 26 
+
+      case('E1')
+         getVarID = 27
+
+      case('E2')
+         getVarID = 28 
+
+      case('E3')
+         getVarID = 29 
          
       case default
          getVarID = -1
@@ -427,9 +463,9 @@
 !======================================================================!
       subroutine ElementInitialize
      &  (
-     &  ED, Stokes, UPElType, viscoelastic, VEDG, VEElType, Heat,   
-     &  TElType, Transport, TRDG, nbFluid, FElType, Maxwell, 
-     &  HElType, Mixed, Darcy, PMElType, err
+     &  ED, Stokes, UPElType, viscoelastic, VEDG, VEElType, isConfLog,  
+     &  Heat, TElType, Transport, TRDG, nbFluid, FElType, Maxwell, 
+     &  HElType, Mixed, EMDG, EMDGElType, Darcy, PMElType, err
      &  )
       implicit none 
 ! ARGUMENT(S)
@@ -439,6 +475,7 @@
       logical, intent(in)                       :: viscoelastic
       logical, intent(in)                       :: VEDG 
       character(len=*), intent(in)              :: VEElType
+      logical, intent(in)                       :: isConfLog
       logical, intent(in)                       :: Heat
       character(len=*), intent(in)              :: TElType
       logical, intent(in)                       :: Transport
@@ -448,6 +485,8 @@
       logical, intent(in)                       :: Maxwell
       character(len=*), intent(in)              :: HElType
       logical, intent(in)                       :: Mixed
+      logical, intent(in)                       :: EMDG 
+      character(len=*), intent(in)              :: EMDGElType
       logical, intent(in)                       :: Darcy 
       character(len=*), intent(in)              :: PMElType
       integer, intent(out)                      :: err 
@@ -492,30 +531,30 @@
          case('P2+P1')
             call CrouzeixRaviart
      &      (
-     &      ED, viscoelastic, VEDG, VEElType, Heat, TElType, 
-     &      Transport, TRDG, nbFluid, FElType, Maxwell, Mixed,
-     &      HElType, err
+     &      ED, viscoelastic, VEDG, VEElType, isConfLog, Heat,  
+     &      TElType, Transport, TRDG, nbFluid, FElType, Maxwell, 
+     &      Mixed, HElType, err
      &      )
                
          case('P2P1')
             call TaylorHood
      &      (
-     &      ED, viscoelastic, VEDG, VEElType, Heat, TElType,  
-     &      Transport, TRDG, nbFluid, FElType, Maxwell, Mixed, 
-     &      HElType, err
+     &      ED, viscoelastic, VEDG, VEElType, isConfLog, Heat,   
+     &      TElType, Transport, TRDG, nbFluid, FElType, Maxwell, 
+     &      Mixed, HElType, err
      &      )
                            
          case('P1+P0')
             call P1PlusP0
      &      (
-     &      ED, viscoelastic, VEDG, Heat, Transport, 
+     &      ED, viscoelastic, VEDG, isConfLog, Heat, Transport, 
      &      TRDG, nbFluid, Maxwell, Mixed, err
      &      )
                
          case('MINI')
             call Mini
      &      (
-     &      ED, viscoelastic, VEDG, Heat, Transport, 
+     &      ED, viscoelastic, VEDG, isConfLog, Heat, Transport, 
      &      TRDG, nbFluid, Maxwell, Mixed, err
      &      )
                         
@@ -526,8 +565,29 @@
          end select
          
       elseif(Maxwell)then
-        call Nedelec(ED, Mixed, Heat, err)
-        
+        if(EMDG)then 
+         select case(trim(EMDGElType))
+         case('P1P1')
+            call DGNodalMaxwell(ED, 'P1', 'P1', err)
+               
+         case('P2P1')
+            call DGNodalMaxwell(ED, 'P2', 'P1', err)
+                           
+         case('P1P2')
+            call DGNodalMaxwell(ED, 'P1', 'P2', err)
+               
+         case('P2P2')
+            call DGNodalMaxwell(ED, 'P2', 'P2', err)
+                        
+         case default
+            err = INVALID_ARG_ERR()
+            call WriteErrMessage(err,'ElementInitialize')
+            return
+         end select
+
+        else 
+         call Nedelec(ED, Mixed, Heat, err)
+        endif 
       elseif(Heat)then
          call HeatLagrange(ED, TElType, err)
 
@@ -679,8 +739,8 @@
 !======================================================================!
       subroutine CrouzeixRaviart
      &  (
-     &  ED, viscoelastic, VEDG, VEElType, Heat, TElType, Transport,  
-     &  TRDG, nbFluid, FElType, Maxwell, Mixed, HElType, err
+     &  ED, viscoelastic, VEDG, VEElType, isConfLog, Heat, TElType,  
+     &  Transport, TRDG, nbFluid, FElType, Maxwell, Mixed, HElType, err
      &  )
       implicit none 
 ! ARGUMENT(S)
@@ -688,6 +748,7 @@
       logical, intent(in)                       :: viscoelastic
       logical, intent(in)                       :: VEDG 
       character(len=*), intent(in)              :: VEElType
+      logical, intent(in)                       :: isConfLog
       logical, intent(in)                       :: Heat
       character(len=*), intent(in)              :: TElType
       logical, intent(in)                       :: Transport
@@ -926,6 +987,47 @@
      &      ED, 'T33', 1, 10, ELDOFIND(1:10), 'P2LAGRDG', 0, 0, 0, 0, 0, 
      &      0, 0, 0, 0, 0, 10, 1, 1, 0, 0, err
      &      )
+
+               if(isConfLog)then
+         
+                  call SetVar
+     &            (
+     &      ED, 'S11', 1, 10, ELDOFIND(1:10), 'P2LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 10, 1, 1, 0, 0, err
+     &            )
+         
+                  call SetVar
+     &            (
+     &      ED, 'S12', 1, 10, ELDOFIND(1:10), 'P2LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 10, 1, 1, 0, 0, err
+     &            )
+         
+                  call SetVar
+     &            (
+     &      ED, 'S13', 1, 10, ELDOFIND(1:10), 'P2LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 10, 1, 1, 0, 0, err
+     &            )
+         
+                  call SetVar
+     &            (
+     &      ED, 'S22', 1, 10, ELDOFIND(1:10), 'P2LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 10, 1, 1, 0, 0, err
+     &            )
+         
+                  call SetVar
+     &            (
+     &      ED, 'S23', 1, 10, ELDOFIND(1:10), 'P2LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 10, 1, 1, 0, 0, err
+     &            )
+         
+                  call SetVar
+     &            (
+     &      ED, 'S33', 1, 10, ELDOFIND(1:10), 'P2LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 10, 1, 1, 0, 0, err
+     &            )
+
+               endif 
+
             else
             
                call SetVar
@@ -1011,6 +1113,47 @@
      &      ED, 'T33', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
      &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
      &      )
+
+               if(isConfLog)then
+            
+                  call SetVar
+     &            (
+     &      ED, 'S11', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &            )
+     
+                  call SetVar
+     &            (
+     &      ED, 'S12', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &            )
+     
+                  call SetVar
+     &            (
+     &      ED, 'S13', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &            )
+     
+                  call SetVar
+     &            (
+     &      ED, 'S22', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &            )
+     
+                  call SetVar
+     &            (
+     &      ED, 'S23', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &            )
+     
+                  call SetVar
+     &            (
+     &      ED, 'S33', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &            )
+
+               endif
+
             else
 
                call SetVar
@@ -1118,8 +1261,8 @@
 !======================================================================!
       subroutine TaylorHood
      &  (
-     &  ED, viscoelastic, VEDG, VEElType, Heat, TElType, Transport,  
-     &  TRDG, nbFluid, FElType, Maxwell, Mixed, HElType, err
+     &  ED, viscoelastic, VEDG, VEElType, isConfLog, Heat, TElType,  
+     &  Transport, TRDG, nbFluid, FElType, Maxwell, Mixed, HElType, err
      &  )
       implicit none 
 ! ARGUMENT(S)
@@ -1127,6 +1270,7 @@
       logical, intent(in)                       :: viscoelastic
       logical, intent(in)                       :: VEDG 
       character(len=*), intent(in)              :: VEElType
+      logical, intent(in)                       :: isConfLog
       logical, intent(in)                       :: Heat
       character(len=*), intent(in)              :: TElType
       logical, intent(in)                       :: Transport
@@ -1366,6 +1510,47 @@
      &      ED, 'T33', 1, 10, ELDOFIND(1:10), 'P2LAGRDG', 0, 0, 0, 0, 0, 
      &      0, 0, 0, 0, 0, 10, 1, 1, 0, 0, err
      &      )
+
+               if(isConfLog)then
+         
+                  call SetVar
+     &            (
+     &      ED, 'S11', 1, 10, ELDOFIND(1:10), 'P2LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 10, 1, 1, 0, 0, err
+     &      )
+         
+                  call SetVar
+     &            (
+     &      ED, 'S12', 1, 10, ELDOFIND(1:10), 'P2LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 10, 1, 1, 0, 0, err
+     &            )
+         
+                  call SetVar
+     &            (
+     &      ED, 'S13', 1, 10, ELDOFIND(1:10), 'P2LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 10, 1, 1, 0, 0, err
+     &            )
+         
+                  call SetVar
+     &            (
+     &      ED, 'S22', 1, 10, ELDOFIND(1:10), 'P2LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 10, 1, 1, 0, 0, err
+     &            )
+         
+                  call SetVar
+     &            (
+     &      ED, 'S23', 1, 10, ELDOFIND(1:10), 'P2LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 10, 1, 1, 0, 0, err
+     &            )
+         
+                  call SetVar
+     &            (
+     &      ED, 'S33', 1, 10, ELDOFIND(1:10), 'P2LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 10, 1, 1, 0, 0, err
+     &            )
+
+               endif 
+
             else
             
                call SetVar
@@ -1451,6 +1636,47 @@
      &      ED, 'T33', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
      &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
      &      )
+
+               if(isConfLog)then
+            
+                  call SetVar
+     &            (
+     &      ED, 'S11', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &            )
+     
+                  call SetVar
+     &            (
+     &      ED, 'S12', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &            )
+     
+                  call SetVar
+     &            (
+     &      ED, 'S13', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &            )
+     
+                  call SetVar
+     &            (
+     &      ED, 'S22', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &            )
+     
+                  call SetVar
+     &            (
+     &      ED, 'S23', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &            )
+     
+                  call SetVar
+     &            (
+     &      ED, 'S33', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &            )
+
+               endif
+
             else
 
                call SetVar
@@ -1546,7 +1772,7 @@
 !======================================================================!
       subroutine P1PlusP0
      &  (
-     &  ED, viscoelastic, VEDG, Heat, Transport, DG, nbFluid,
+     &  ED, viscoelastic, VEDG, isConfLog, Heat, Transport, DG, nbFluid,
      &  Maxwell, Mixed, err
      &  )
       implicit none 
@@ -1554,6 +1780,7 @@
       type(ElementData), intent(inout)          :: ED
       logical, intent(in)                       :: viscoelastic
       logical, intent(in)                       :: VEDG 
+      logical, intent(in)                       :: isConfLog
       logical, intent(in)                       :: Heat
       logical, intent(in)                       :: Transport
       logical, intent(in)                       :: DG
@@ -1725,6 +1952,47 @@
      &      ED, 'T33', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
      &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
      &      )
+
+            if(isConfLog)then
+            
+               call SetVar
+     &         (
+     &      ED, 'S11', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &         )
+     
+               call SetVar
+     &         (
+     &      ED, 'S12', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &         )
+     
+               call SetVar
+     &         (
+     &      ED, 'S13', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &         )
+     
+               call SetVar
+     &         (
+     &      ED, 'S22', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &         )
+     
+               call SetVar
+     &         (
+     &      ED, 'S23', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &         )
+     
+               call SetVar
+     &         (
+     &      ED, 'S33', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &         )
+
+            endif 
+
          else
 
             call SetVar
@@ -1817,7 +2085,7 @@
 !======================================================================!
       subroutine Mini
      &  (
-     &  ED, viscoelastic, VEDG, Heat, Transport, DG, nbFluid, 
+     &  ED, viscoelastic, VEDG, isConfLog, Heat, Transport, DG, nbFluid, 
      &  Maxwell, Mixed, err
      &  )
       implicit none 
@@ -1825,6 +2093,7 @@
       type(ElementData), intent(inout)          :: ED
       logical, intent(in)                       :: viscoelastic
       logical, intent(in)                       :: VEDG
+      logical, intent(in)                       :: isConfLog
       logical, intent(in)                       :: Heat
       logical, intent(in)                       :: Transport
       logical, intent(in)                       :: DG
@@ -1996,6 +2265,47 @@
      &      ED, 'T33', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
      &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
      &      )
+
+            if(isConfLog)then 
+            
+               call SetVar
+     &         (
+     &      ED, 'S11', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &         )
+     
+               call SetVar
+     &         (
+     &      ED, 'S12', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &         )
+     
+               call SetVar
+     &         (
+     &      ED, 'S13', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &         )
+     
+               call SetVar
+     &         (
+     &      ED, 'S22', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &         )
+     
+               call SetVar
+     &         (
+     &      ED, 'S23', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &         )
+     
+               call SetVar
+     &         (
+     &      ED, 'S33', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0, 0, 0, 
+     &      0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &         )
+            
+            endif 
+
          else
 
             call SetVar
@@ -2553,6 +2863,226 @@
       err = OK()
       return 
       end subroutine TransportLagrange        
+!======================================================================!
+!                                                                      !
+!======================================================================!
+      subroutine DGNodalMaxwell(ED, BElType, EElType, err)
+      implicit none 
+! ARGUMENT(S)
+      type(ElementData), intent(inout)          :: ED
+      character(len=*), intent(in)              :: BElType
+      character(len=*), intent(in)              :: EElType
+      integer, intent(out)                      :: err 
+      
+! VARIABLES
+      integer, dimension(10)                    :: ELDOFIND
+      integer                                   :: i
+      
+! CONSTRUCTION DU GRAPHE ELEMENTAIRE
+      call TETRAGraph(ED, err)
+      if(err /= OK()) return 
+
+! INITIALISATION
+      ED%ElNbNode   = 4
+      ED%nbVertNode = 1
+      ED%nbEdgeNode = 0
+      ED%nbFaceNode = 0
+      ED%nbIntNode  = 0
+
+! EQUATION DE MAXWELL
+      select case(trim(BElType))
+      case('P2')
+         ED%ElNbNode   = max(10, ED%ElNbNode)
+         ED%nbVertNode = 1
+         ED%nbEdgeNode = 1
+         ED%nbFaceNode = 0
+         ED%nbIntNode  = 0
+
+
+         ED%ElNbDNode   = MAX(10, ED%ElNbDNode)
+         ED%nbVertDNode = 1
+         ED%nbEdgeDNode = MAX(1, ED%nbEdgeDNode)
+         ED%nbFaceDNode = 0
+         ED%nbIntDNode  = 0
+         
+         ELDOFIND(1:10) = (/1,2,3,4,5,6,7,8,9,10/)
+         ELDOFIND(1:10) = ELDOFIND(1:10)+ED%ElNbNode+ED%ElNbVect
+
+         call SetVar
+     &      (
+     &      ED, 'B1', 1, 10, ELDOFIND(1:10), 'P2LAGRDG', 0, 0, 
+     &      0, 0, 0, 0, 0, 0, 0, 0, 10, 1, 1, 0, 0, err
+     &      )
+
+         call SetVar
+     &      (
+     &      ED, 'B2', 1, 10, ELDOFIND(1:10), 'P2LAGRDG', 0, 0, 
+     &      0, 0, 0, 0, 0, 0, 0, 0, 10, 1, 1, 0, 0, err
+     &      )
+
+         call SetVar
+     &      (
+     &      ED, 'B3', 1, 10, ELDOFIND(1:10), 'P2LAGRDG', 0, 0, 
+     &      0, 0, 0, 0, 0, 0, 0, 0, 10, 1, 1, 0, 0, err
+     &      )
+             
+            
+      case('P1')
+            ED%ElNbDNode   = MAX(4, ED%ElNbDNode)
+            ED%nbVertDNode = 1
+            ED%nbEdgeDNode = MAX(0, ED%nbEdgeDNode)
+            ED%nbFaceDNode = 0
+            ED%nbIntDNode  = 0
+         
+            ELDOFIND(1:4) = (/1,2,3,4/)
+            ELDOFIND(1:4) = ELDOFIND(1:4) + ED%ElNbNode + ED%ElNbVect
+
+            call SetVar
+     &      (
+     &      ED, 'B1', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0,  
+     &      0, 0, 0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &      )
+
+            call SetVar
+     &      (
+     &      ED, 'B2', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0,  
+     &      0, 0, 0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &      )
+
+            call SetVar
+     &      (
+     &      ED, 'B3', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0,  
+     &      0, 0, 0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &      )
+   
+      case default
+         err = INVALID_ARG_ERR()
+         call WriteErrMessage(err,'DGNodalMaxwell')
+         return
+      end select
+
+      select case(trim(EElType))
+      case('P2')
+         ED%ElNbNode   = max(10, ED%ElNbNode)
+         ED%nbVertNode = 1
+         ED%nbEdgeNode = max(1, ED%nbEdgeNode)
+         ED%nbFaceNode = 0
+         ED%nbIntNode  = 0
+
+
+         ED%ElNbDNode   = MAX(10, ED%ElNbDNode)
+         ED%nbVertDNode = 1
+         ED%nbEdgeDNode = MAX(1, ED%nbEdgeDNode)
+         ED%nbFaceDNode = 0
+         ED%nbIntDNode  = 0
+         
+         ELDOFIND(1:10) = (/1,2,3,4,5,6,7,8,9,10/)
+         ELDOFIND(1:10) = ELDOFIND(1:10)+ED%ElNbNode+ED%ElNbVect
+
+         call SetVar
+     &      (
+     &      ED, 'E1', 1, 10, ELDOFIND(1:10), 'P2LAGRDG', 0, 0, 
+     &      0, 0, 0, 0, 0, 0, 0, 0, 10, 1, 1, 0, 0, err
+     &      )
+
+         call SetVar
+     &      (
+     &      ED, 'E2', 1, 10, ELDOFIND(1:10), 'P2LAGRDG', 0, 0, 
+     &      0, 0, 0, 0, 0, 0, 0, 0, 10, 1, 1, 0, 0, err
+     &      )
+
+         call SetVar
+     &      (
+     &      ED, 'E3', 1, 10, ELDOFIND(1:10), 'P2LAGRDG', 0, 0, 
+     &      0, 0, 0, 0, 0, 0, 0, 0, 10, 1, 1, 0, 0, err
+     &      )
+             
+            
+      case('P1')
+            ED%ElNbDNode   = MAX(4, ED%ElNbDNode)
+            ED%nbVertDNode = 1
+            ED%nbEdgeDNode = MAX(0, ED%nbEdgeDNode)
+            ED%nbFaceDNode = 0
+            ED%nbIntDNode  = 0
+         
+            ELDOFIND(1:4) = (/1,2,3,4/)
+            ELDOFIND(1:4) = ELDOFIND(1:4) + ED%ElNbNode + ED%ElNbVect
+
+            call SetVar
+     &      (
+     &      ED, 'E1', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0,  
+     &      0, 0, 0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &      )
+
+            call SetVar
+     &      (
+     &      ED, 'E2', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0,  
+     &      0, 0, 0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &      )
+
+            call SetVar
+     &      (
+     &      ED, 'E3', 1, 4, ELDOFIND(1:4), 'P1LAGRDG', 0, 0, 0,  
+     &      0, 0, 0, 0, 0, 0, 0, 4, 1, 0, 0, 0, err
+     &      )
+   
+      case default
+         err = INVALID_ARG_ERR()
+         call WriteErrMessage(err,'DGNodalMaxwell')
+         return
+      end select
+      
+
+! LE NOMBRE DE DEGRE DE LIBERTES TOLAL ET POUR CHAQUE VARIABLE(S)
+      ED%NBELDOF = 0
+      do i = 1, MAXELVAR
+         ED%NBELDOF = ED%NBELDOF + ED%Var(i)%NBELDOF
+      enddo
+      
+! ALLOCATIONS ET INITIALISATION
+      allocate(ED%elCoord(3,ED%ElNbNode + ED%ElNbDNode), stat=err)
+      if(err /= 0)then 
+         err = MEMORY_ERR()
+         call WriteErrMessage(err,'DGNodalMaxwell')
+         return
+      endif 
+      
+! COORDONNEES DES SOMMETS
+      ED%elCoord      = 0.0d0
+      ED%elCoord(1,2) = 1.0d0
+      ED%elCoord(2,3) = 1.0d0
+      ED%elCoord(3,4) = 1.0d0
+
+! COORDONNEES DES NOEUDS SUR LES ARRETES
+      if(ED%ElNbNode > 4)then
+         do i = 1, ED%nbEdge
+            ED%elCoord(:,4+i) = 
+     &                      (
+     &                       ED%elCoord(:,ED%elEdgeGraph(1,i)) +
+     &                       ED%elCoord(:,ED%elEdgeGraph(2,i))
+     &                      )/2.0d0
+         enddo
+      endif
+
+! COORDONNEES DES NOEUDS DISCONTINUES
+      ELDOFIND(1:4) = (/1,2,3,4/)
+      ELDOFIND(1:4) = ELDOFIND(1:4) + ED%ElNbNode
+        
+      ED%elCoord(1:3,ELDOFIND(1:4)) = ED%elCoord(1:3,1:4)
+         
+      if(ED%ElNbDNode > 4)then
+         do i = 1, ED%nbEdge
+            ED%elCoord(:,ELDOFIND(4)+i) = 
+     &                          (
+     &                           ED%elCoord(:,ED%elEdgeGraph(1,i)) +
+     &                           ED%elCoord(:,ED%elEdgeGraph(2,i))
+     &                           )/2.0d0
+         enddo
+      endif
+      
+      err = OK()
+      return 
+      end subroutine DGNodalMaxwell        
 !======================================================================!
 !                                                                      !
 !======================================================================!
@@ -3537,7 +4067,6 @@
          call getElVarRange(ED,trim(var),LBND,UBND,err)
          if(err /= OK()) return
       endif 
-
       do i = LBND, UBND
          j        = elNumbr(i)
          k        = i - LBND + 1
