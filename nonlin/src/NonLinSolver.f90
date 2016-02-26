@@ -1690,7 +1690,7 @@
       message = ''
 
 ! ANALYSE DE CONVERGENCE 
-      call computeError(NLS%MP, NLS%SOL(1)%DP, err) ! debug
+!       call computeError(NLS%MP, NLS%SOL(1)%DP, err) ! debug
        
 
       call WriteSolution
