@@ -5530,7 +5530,7 @@
                call getBkNIGrad(MP%FD%UNI, MP%FD%BkGradPhiU, err)
 
 ! INTERPOLATION DE GRADU EN TOUT POINT DE Quad
-               call VectInterpNIGrad
+               call VectInterpBkNIGrad
      &         (
      &         MP%FD%UNI, MP%FD%U, MP%FD%GradUk, err
      &         )
