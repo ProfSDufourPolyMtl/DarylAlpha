@@ -5931,7 +5931,7 @@
       character(len=16)                         :: InterpTypeF
       character(len=16)                         :: InterpTypeTau
       character(len=16)                         :: InterpTypeSij
-      character(len=16)                         :: InterpTypeB
+      character(len=16)                         :: InterpTypeH
       character(len=16)                         :: InterpTypeE
       integer                                   :: nbElVert
       integer                                   :: nbElEdge
@@ -5942,7 +5942,7 @@
       InterpTypeF   = getVarInterpType(ED, 'F1', err)
       InterpTypeTau = getVarInterpType(ED, 'T11', err)
       InterpTypeSij = getVarInterpType(ED, 'S11', err)
-      InterpTypeB   = getVarInterpType(ED, 'B1', err)
+      InterpTypeH   = getVarInterpType(ED, 'H1', err)
       InterpTypeE   = getVarInterpType(ED, 'E1', err)
 
 ! CHERCHE LES INFORMATIONS SUR L'ELEMENT DE REFERENCE
@@ -5952,7 +5952,7 @@
       ldum = .false.
       if(
      &   InterpTypeF=='P2LAGRDG' .OR. InterpTypeTau=='P2LAGRDG' .OR.
-     &   InterpTypeB=='P2LAGRDG' .OR. InterpTypeE=='P2LAGRDG' .OR.
+     &   InterpTypeH=='P2LAGRDG' .OR. InterpTypeE=='P2LAGRDG' .OR.
      &   InterpTypeSij=='P2LAGRDG' ) 
      &   ldum = .true.
 
@@ -6068,18 +6068,8 @@
 !              ADDITIONNE AU RESULTAT DE elFaceGraph
 !             -LE = EVITE LE PROBLEME DE S'OCCUPER D'AJUSTER LE NOMBRE DE
 !              NOEUD INTERIEUR
-!             -VU QU'ON VEUT UN MAPPING, ON CHOISIT LA DERNIERE 
-!              COMPOSANTE DE TAU (TAU33) POUR CREER LA TABLE DE 
-!              CORRESPONDANCE. DE TOUTE MANIERE, LES COMPOSANTES ONT LE 
-!              MEME NOMBRE DE DDL
-
-!       if(InterpTypeF>=InterpTypeTau)then
-!          elOffSet = getVarElNbNode(MD%ED,'',err) + 
-!      &              getVarElNbVect(MD%ED,'', err) + 1
-!       else
          elOffSet = getVarElNbNode(MD%ED,'',err) + 
      &              getVarElNbVect(MD%ED,'', err) + 1 
-!       endif
 
 ! ET S'ASSURER QUE P2 PEUT ETRE BIEN CALCULE QUI A ASSEZ DE NOEUDS (SOMMET ET ARRETE)
 ! IL FAUT CHOISIR LE OFFSET DE SORTE QU'IL COMMENCE AU PLUS RICHE

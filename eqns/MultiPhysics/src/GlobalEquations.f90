@@ -452,23 +452,13 @@
 ! POUR GALERKIN DISCONTINUE
 ! CHAMP MAGNETIQUE 
 ! INTERPOLANT
-      type(NodalInterp)                           :: BNI 
-      type(NodalInterp)                           :: BNI2D
-      integer                                     :: nbPhiB     = 0
-      double precision, dimension(:,:), pointer   :: PhiB       =>NULL()
-      double precision, dimension(:,:,:), pointer :: GradPhiB   =>NULL()      
-      double precision, dimension(:,:,:), pointer ::BkGradPhiB  =>NULL()
-      double precision, dimension(:,:,:), pointer :: PhiB2D     =>NULL()
-
-! COEFFICIENTS 
-      double precision, dimension(:), pointer     :: B          =>NULL()
-      double precision, dimension(:), pointer     :: dBdt       =>NULL()
-
-! QUANTITES INTERPOLEES
-      double precision, dimension(:,:),pointer    :: Bk         =>NULL()
-      double precision, dimension(:,:),pointer    :: dBkdt      =>NULL()
-      double precision, dimension(:,:,:),pointer  :: GradBk     =>NULL()
-      double precision, dimension(:,:),pointer    :: CurlBk     =>NULL()
+      type(NodalInterp)                           :: HNI 
+      type(NodalInterp)                           :: HNI2D
+      integer                                     :: nbPhiH     = 0
+      double precision, dimension(:,:), pointer   :: PhiH       =>NULL()
+      double precision, dimension(:,:,:), pointer :: GradPhiH   =>NULL()      
+      double precision, dimension(:,:,:), pointer ::BkGradPhiH  =>NULL()
+      double precision, dimension(:,:,:), pointer :: PhiH2D     =>NULL()
 
 ! CHAMP ELECTRIQUE  
 ! INTERPOLANT
@@ -495,6 +485,7 @@
       double precision,dimension(:,:,:), pointer   :: drhok     =>NULL()
       double precision,dimension(:,:,:), pointer   :: muk2D     =>NULL()
       double precision,dimension(:,:,:), pointer   :: rhok2D    =>NULL()
+      double precision,dimension(:,:,:), pointer   :: rhokStar2D=>NULL()
  
 ! TERMES DE FORCES (SOURCES) 
       double precision,dimension(:,:),pointer      :: ExtForcek =>NULL()
@@ -1582,26 +1573,17 @@
 ! POUR GALERKIN DISCONTINUE
 ! CHAMP MAGNETIQUE
 ! INTERPOLANT
-      EM%nbPhiB = 0
-      if(getVarDOF(SD%ED, 'B1', err)>0)then
-         PhiType = getVarInterpType(SD%ED,'B1',err)
-         call newNI(EM%BNI, SD%Quad3D,SD%nbQuad3D,PhiType,err)
-         EM%nbPhiB = getNbNI(EM%BNI)
-         call newNI(EM%BNI2D, SD%Quad3D, SD%nbQuad2D, PhiType, err)
+      EM%nbPhiH = 0
+      if(getVarDOF(SD%ED, 'H1', err)>0)then
+         PhiType = getVarInterpType(SD%ED,'H1',err)
+         call newNI(EM%HNI, SD%Quad3D,SD%nbQuad3D,PhiType,err)
+         EM%nbPhiH = getNbNI(EM%HNI)
+         call newNI(EM%HNI2D, SD%Quad3D, SD%nbQuad2D, PhiType, err)
       endif
       
-! COEFFICIENTS      
-      allocate(EM%B(MAXNBELDOF), stat=err)
-      if(err==0) allocate(EM%dBdt(MAXNBELDOF), stat=err) 
-
+! COEFFICIENTS     
       if(err==0) 
-     &      allocate(EM%PhiB2D(SD%elNbFace,MAXNBELDOF,MAXQUAD),stat=err)
-
-! QUANTITES INTERPOLEES      
-      if(err==0) allocate(EM%Bk(3,MAXQUAD), stat=err)
-      if(err==0) allocate(EM%dBkdt(3,MAXQUAD), stat=err)
-      if(err==0) allocate(EM%GradBk(3,3,MAXQUAD), stat=err)
-      if(err==0) allocate(EM%CurlBk(3,MAXQUAD), stat=err)
+     &      allocate(EM%PhiH2D(SD%elNbFace,MAXNBELDOF,MAXQUAD),stat=err)
 
 ! CHAMP ELECTRIQUE
 ! INTERPOLANT
@@ -1641,6 +1623,8 @@
      &        allocate(EM%muk2D(SD%elNbFace,MAXQUAD,idum),stat=err)
       if(err==0) 
      &        allocate(EM%rhok2D(SD%elNbFace,MAXQUAD,idum),stat=err)
+      if(err==0) 
+     &        allocate(EM%rhokStar2D(SD%elNbFace,MAXQUAD,idum),stat=err)
       
 ! TERMES DE FORCES (SOURCES) 
       if(err==0) allocate(EM%ExtForcek(3,MAXQUAD), stat=err)
@@ -1697,21 +1681,13 @@
 ! GALERKIN DISCONTINUE     
 ! LE CHAMP MAGNETIQUE
 ! INTERPOLANT
-      if(getVarDOF(SD%ED, 'B1', err)>0)then
-        call delNI(EM%BNI, err)
-        call delNI(EM%BNI2D, err)
+      if(getVarDOF(SD%ED, 'H1', err)>0)then
+        call delNI(EM%HNI, err)
+        call delNI(EM%HNI2D, err)
       endif
-      
-! COEFFICIENTS
-      deallocate(EM%B);             nullify(EM%B)
-      deallocate(EM%dBdt);          nullify(EM%dBdt)
-      
+          
 ! QUANTITES INTERPOLEES     
-      deallocate(EM%Bk);            nullify(EM%Bk)
-      deallocate(EM%dBkdt);         nullify(EM%dBkdt)
-      deallocate(EM%GradBk);        nullify(EM%GradBk)
-      deallocate(EM%CurlBk);        nullify(EM%CurlBk)
-      deallocate(EM%PhiB2D);        nullify(EM%PhiB2D)
+      deallocate(EM%PhiH2D);        nullify(EM%PhiH2D)
 
 ! LE CHAMP ELECTRIQUE
 ! INTERPOLANT
@@ -1736,6 +1712,8 @@
       deallocate(EM%drhok);         nullify(EM%drhok)
       deallocate(EM%muk2D);         nullify(EM%muk2D)
       deallocate(EM%rhok2D);        nullify(EM%rhok2D)
+
+      deallocate(EM%rhokStar2D);    nullify(EM%rhokStar2D)
       
 ! TERMES DE FORCES (SOURCES) 
       deallocate(EM%ExtForcek);     nullify(EM%ExtForcek)
@@ -8421,57 +8399,57 @@
       endif
 
 !----------------------------------------------------------------------!
-!                    EQUATIONS DE MAXWELL RELAXEE
-      if(getVarDOF(SD%ED, 'B1', err)>0 .and. EM%isDG)then 
+!                EQUATIONS DE MAXWELL FORMULATION MIXTE
+      if(getVarDOF(SD%ED, 'H1', err)>0 .and. EM%isDG)then 
 ! LES COEFFICIENTS 
         i = 1
-        j = EM%nbPhiB
-        call getElVarCoef(SD%ED,'B1',SD%elNumbr,SOL,EM%B(i:j),err)
+        j = EM%nbPhiH
+        call getElVarCoef(SD%ED,'H1',SD%elNumbr,SOL,EM%H(i:j),err)
         i = 1
         j = EM%nbPhiE
         call getElVarCoef(SD%ED,'E1',SD%elNumbr,SOL,EM%E(i:j),err)
          
-        i = EM%nbPhiB + 1
-        j = 2*EM%nbPhiB
-        call getElVarCoef(SD%ED,'B2',SD%elNumbr,SOL,EM%B(i:j),err)
+        i = EM%nbPhiH + 1
+        j = 2*EM%nbPhiH
+        call getElVarCoef(SD%ED,'H2',SD%elNumbr,SOL,EM%H(i:j),err)
         i = EM%nbPhiE + 1
         j = 2*EM%nbPhiE
         call getElVarCoef(SD%ED,'E2',SD%elNumbr,SOL,EM%E(i:j),err)
           
-        i = 2*EM%nbPhiB + 1
-        j = 3*EM%nbPhiB
-        call getElVarCoef(SD%ED,'B3',SD%elNumbr,SOL,EM%B(i:j),err) 
+        i = 2*EM%nbPhiH + 1
+        j = 3*EM%nbPhiH
+        call getElVarCoef(SD%ED,'H3',SD%elNumbr,SOL,EM%H(i:j),err) 
         i = 2*EM%nbPhiE + 1
         j = 3*EM%nbPhiE
         call getElVarCoef(SD%ED,'E3',SD%elNumbr,SOL,EM%E(i:j),err)
 
 ! TRANSFORMATION DES INTERPOLANTS
-        call evalBkNIGrad(EM%BNI, SD%Bk, err)
-        call getNI(EM%BNI, EM%PhiB, err)
-        call getBkNIGrad(EM%BNI, EM%BkGradPhiB, err)
+        call evalBkNIGrad(EM%HNI, SD%Bk, err)
+        call getNI(EM%HNI, EM%PhiH, err)
+        call getBkNIGrad(EM%HNI, EM%BkGradPhiH, err)
         call evalBkNIGrad(EM%ENI, SD%Bk, err)
         call getNI(EM%ENI, EM%PhiE, err)
         call getBkNIGrad(EM%ENI, EM%BkGradPhiE, err)
         
 ! INTERPOLATION DE B ET E EN TOUT POINT DE GAUSS
-        call VectInterpNI(EM%BNI, EM%B, EM%Bk, err)
+        call VectInterpNI(EM%HNI, EM%H, EM%Hk, err)
         call VectInterpNI(EM%ENI, EM%E, EM%Ek, err)
 
 ! INTERPOLATION DE GradB ET GradE EN TOUT POINT DE GAUSS
-        call VectInterpBkNIGrad(EM%BNI, EM%B, EM%GradBk,err)
+        call VectInterpBkNIGrad(EM%HNI, EM%H, EM%GradHk,err)
         call VectInterpBkNIGrad(EM%ENI, EM%E, EM%GradEk,err)
 
 ! INTERPOLATION DE CurlB EN TOUT POINT DE GAUSS 
-        call VectInterpBkNICurl(EM%BNI, EM%B, EM%CurlBk,err)
+        call VectInterpBkNICurl(EM%HNI, EM%H, EM%CurlHk,err)
 
 
 ! CAS TRANSITOIRE
         if(SD%Unsteady)then
           i = 1
-          j = EM%nbPhiB
+          j = EM%nbPhiH
           call getElVarCoef
      &             (
-     &              SD%ED,'B1',SD%elNumbr,dSOLdt,EM%dBdt(i:j),err
+     &              SD%ED,'H1',SD%elNumbr,dSOLdt,EM%dHdt(i:j),err
      &             )
           i = 1
           j = EM%nbPhiE
@@ -8479,11 +8457,11 @@
      &            (
      &             SD%ED,'E1',SD%elNumbr,dSOLdt,EM%dEdt(i:j),err
      &            )
-          i = EM%nbPhiB + 1
-          j = 2*EM%nbPhiB
+          i = EM%nbPhiH + 1
+          j = 2*EM%nbPhiH
           call getElVarCoef
      &             (
-     &              SD%ED,'B2',SD%elNumbr,dSOLdt,EM%dBdt(i:j),err
+     &              SD%ED,'H2',SD%elNumbr,dSOLdt,EM%dHdt(i:j),err
      &             )
           i = EM%nbPhiE + 1
           j = 2*EM%nbPhiE
@@ -8491,11 +8469,11 @@
      &             (
      &              SD%ED,'E2',SD%elNumbr,dSOLdt,EM%dEdt(i:j),err
      &             )
-          i = 2*EM%nbPhiB + 1
-          j = 3*EM%nbPhiB
+          i = 2*EM%nbPhiH + 1
+          j = 3*EM%nbPhiH
           call getElVarCoef
      &             (
-     &              SD%ED,'B3',SD%elNumbr,dSOLdt,EM%dBdt(i:j),err
+     &              SD%ED,'H3',SD%elNumbr,dSOLdt,EM%dHdt(i:j),err
      &             )
           i = 2*EM%nbPhiE + 1
           j = 3*EM%nbPhiE
@@ -8505,7 +8483,7 @@
      &             )
             
 ! INTERPOLATION DE LA DERIVEE 
-          call VectInterpNI(EM%BNI,EM%dBdt,EM%dBkdt,err)
+          call VectInterpNI(EM%HNI,EM%dHdt,EM%dHkdt,err)
           call VectInterpNI(EM%ENI,EM%dEdt,EM%dEkdt,err)
         endif 
 
@@ -8513,26 +8491,26 @@
 ! CORRESPONDANTES AU NOEUD DE L'ELEMENT COURANT
         j = 1 
         do i = 1, 3
-          var = 'B1' 
-          if(i==2) var = 'B2'
-          if(i==3) var = 'B3'
+          var = 'H1' 
+          if(i==2) var = 'H2'
+          if(i==3) var = 'H3'
               
           do k = 1, SD%elNbFace
             call DZEROS
      &           (
-     &            EM%nbPhiB,SD%FaceDDLNeighb(i,1,1:EM%nbPhiB,k)
+     &            EM%nbPhiH,SD%FaceDDLNeighb(i,1,1:EM%nbPhiH,k)
      &           )
 
 ! ON INITIALISE A L'EQUIVALENT D'UNE CONDITION DE NEUMANN 
-            r = (i-1)*EM%nbPhiB + 1
-            s = (i)*EM%nbPhiB 
-            SD%FaceDDLNeighb(i,1,1:EM%nbPhiB,k) = EM%B(r:s)
+            r = (i-1)*EM%nbPhiH + 1
+            s = (i)*EM%nbPhiH 
+            SD%FaceDDLNeighb(i,1,1:EM%nbPhiH,k) = EM%H(r:s)
           enddo
 
           call getMeshFluxTable
      &         (
-     &          SD%MD, var, e, SD%elNbFace, EM%nbPhiB,  
-     &          SD%FaceIW(1:EM%nbPhiB,1:SD%elNbFace), err
+     &          SD%MD, var, e, SD%elNbFace, EM%nbPhiH,  
+     &          SD%FaceIW(1:EM%nbPhiH,1:SD%elNbFace), err
      &          )
 
           do n = 1, SD%elNbFace 
@@ -8573,13 +8551,13 @@
 ! EVALUATION DE W SUR LES POINTS DE GAUSS DE LA FACE
               call evalNI
      &               (
-     &                EM%BNI2D, SD%FaceQuad2D(n,1:3,1:SD%nbQuad2D), 
+     &                EM%HNI2D, SD%FaceQuad2D(n,1:3,1:SD%nbQuad2D), 
      &                SD%nbQuad2D, err
      &               )
-              call getNI(EM%BNI2D, Phi2D, err)
-              do l = 1, EM%nbPhiB 
+              call getNI(EM%HNI2D, Phi2D, err)
+              do l = 1, EM%nbPhiH 
                 do k = 1, SD%nbQuad2D
-                  EM%phiB2D(n,l,k) = Phi2D(l,k)
+                  EM%phiH2D(n,l,k) = Phi2D(l,k)
                 enddo 
               enddo
             endif
@@ -8665,7 +8643,7 @@
      
           call Resistivity
      &         (
-     &          SD%PD, SD%nbQuad3D, i, ElTag, EM%CurlBk, 
+     &          SD%PD, SD%nbQuad3D, i, ElTag, EM%CurlHk, 
      &          EM%rhok(:,i), err
      &         )
 
@@ -8678,19 +8656,19 @@
             
             call evalNI
      &           (
-     &            EM%BNI2D, SD%FaceQuad2D(j,1:3,1:SD%nbQuad2D), 
+     &            EM%HNI2D, SD%FaceQuad2D(j,1:3,1:SD%nbQuad2D), 
      &            SD%nbQuad2D, err
      &           )
 ! ON EVALUE LE CurlB SUR LA FACE DANS EM%CurlBk
-            call VectInterpBkNICurl(EM%BNI2D, EM%B, EM%CurlBk, err)
+            call VectInterpBkNICurl(EM%HNI2D, EM%H, EM%CurlHk, err)
             call Resistivity
      &           (
-     &            SD%PD, SD%nbQuad2D, i, ElTag, EM%CurlBk,  
+     &            SD%PD, SD%nbQuad2D, i, ElTag, EM%CurlHk,  
      &            EM%rhok2D(j,:,i), err
      &           )
           enddo
 ! ON REEVALUE EM%CurlBk SUR L'ELEMENT (CA PERMET D'EVITER D'ALLOUER UN AUTRE VECTEUR) 
-          call VectInterpBkNICurl(EM%BNI, EM%B, EM%CurlBk, err)
+          call VectInterpBkNICurl(EM%HNI, EM%H, EM%CurlHk, err)
 
         enddo  
  
@@ -8750,32 +8728,32 @@
           do i = 1, 3
             call L2Projection
      &           (
-     &            SD%elMat, SD%elRHS, SD%FaceDW(1:EM%nbPhiB,1),
-     &            SD%nbQuad3D, SD%weight3D, EM%BNI,  
-     &            EM%ExtForcek(i,:), EM%nbPhiB, EM%PhiB, err
+     &            SD%elMat, SD%elRHS, SD%FaceDW(1:EM%nbPhiH,1),
+     &            SD%nbQuad3D, SD%weight3D, EM%HNI,  
+     &            EM%ExtForcek(i,:), EM%nbPhiH, EM%PhiH, err
      &           )
           enddo 
         endif    
 
 ! ASSEMBLAGE 
 !   INITIALISATION 
-        idum = 3*(EM%nbPhiB + EM%nbPhiE)
+        idum = 3*(EM%nbPhiH + EM%nbPhiE)
         do j = 1, idum
             call DZEROS(idum, SD%elMat(1:idum,j))
         enddo
         call DZEROS(idum, SD%elRHS(1:idum))
-        call MaxwellRelaxeeDG 
+        call MaxwellDG 
      &   (
-     &   EM%RW, SD%ED, EM%B, EM%dBdt, EM%PhiB, EM%BkGradPhiB, 
-     &   EM%nbPhiB, EM%Bk, EM%dBkdt, SD%FaceDDLNeighb(:,1,:,:),  
-     &   EM%PhiB2D,EM%E,EM%dEdt,EM%PhiE,EM%BkGradPhiE,EM%nbPhiE,EM%Ek, 
+     &   EM%RW, SD%ED, EM%H, EM%dHdt, EM%PhiH, EM%BkGradPhiH, 
+     &   EM%nbPhiH, EM%Hk, EM%dHkdt, SD%FaceDDLNeighb(:,1,:,:),  
+     &   EM%PhiH2D,EM%E,EM%dEdt,EM%PhiE,EM%BkGradPhiE,EM%nbPhiE,EM%Ek, 
      &   SD%FaceDDLNeighb(:,2,:,:), EM%PhiE2D, FD%PhiU, FD%BkGradPhiU, 
      &   FD%nbPhiU, FD%Uk, FD%GradUk, EM%muk(:,1), EM%rhok(:,1), 
-     &   EM%muk2D(:,:,1), EM%rhok2D(:,:,1), SD%unsteady, SOLCj, time, 
-     &   EM%Ohm, EM%ExtForce, EM%ExtForcek, SD%Adim, SD%nbQuad3D, 
-     &   SD%Weight3D, SD%absJac3D, SD%elNbFace, SD%FaceNormal, 
-     &   SD%nbQuad2D, SD%Weight2D, SD%FaceJac2D, SD%BndFace, .true., 
-     &   .false., SD%elMat, SD%elRHS, err
+     &   EM%muk2D(:,:,1), EM%rhok2D(:,:,1), EM%rhokStar2D(:,:,1), 
+     &   SD%unsteady, SOLCj, time, EM%Ohm, EM%ExtForce, EM%ExtForcek, 
+     &   SD%Adim, SD%nbQuad3D, SD%Weight3D, SD%absJac3D, SD%elNbFace, 
+     &   SD%FaceNormal, SD%nbQuad2D, SD%Weight2D, SD%FaceJac2D, 
+     &   SD%BndFace, .true., .false., SD%elMat, SD%elRHS, err
      &   )
 
 ! RESOLUTION 
@@ -8788,36 +8766,36 @@
      &       )
 
 ! APPLICATION DE LA CORRECTION
-! B1
+! H1
         i = 1
-        j = EM%nbPhiB
-        SD%FaceDW(1,i:j) = EM%B(i:j) + SD%FaceDW(3,i:j)
-! B2
-        i = EM%nbPhiB + 1
-        j = 2*EM%nbPhiB
-        SD%FaceDW(1,i:j) = EM%B(i:j) + SD%FaceDW(3,i:j)
-! B3 
-        i = 2*EM%nbPhiB + 1
-        j = 3*EM%nbPhiB
-        SD%FaceDW(1,i:j) = EM%B(i:j) + SD%FaceDW(3,i:j)
+        j = EM%nbPhiH
+        SD%FaceDW(1,i:j) = EM%H(i:j) + SD%FaceDW(3,i:j)
+! H2
+        i = EM%nbPhiH + 1
+        j = 2*EM%nbPhiH
+        SD%FaceDW(1,i:j) = EM%H(i:j) + SD%FaceDW(3,i:j)
+! H3 
+        i = 2*EM%nbPhiH + 1
+        j = 3*EM%nbPhiH
+        SD%FaceDW(1,i:j) = EM%H(i:j) + SD%FaceDW(3,i:j)
 ! E1
         k = 1 
         l = EM%nbPhiE 
-        i = 3*EM%nbPhiB + k
-        j = 3*EM%nbPhiB + l 
+        i = 3*EM%nbPhiH + k
+        j = 3*EM%nbPhiH + l 
         SD%FaceDW(1,i:j) = EM%E(k:l) + SD%FaceDW(3,i:j)
 
 ! E2
         k = EM%nbPhiE + 1 
         l = 2*EM%nbPhiE 
-        i = 3*EM%nbPhiB + k
-        j = 3*EM%nbPhiB + l 
+        i = 3*EM%nbPhiH + k
+        j = 3*EM%nbPhiH + l 
         SD%FaceDW(1,i:j) = EM%E(k:l) + SD%FaceDW(3,i:j)
 ! E3
         k = 2*EM%nbPhiE + 1 
         l = 3*EM%nbPhiE 
-        i = 3*EM%nbPhiB + k
-        j = 3*EM%nbPhiB + l 
+        i = 3*EM%nbPhiH + k
+        j = 3*EM%nbPhiH + l 
         SD%FaceDW(1,i:j) = EM%E(k:l) + SD%FaceDW(3,i:j)
 
 ! POST-PROCESSING
@@ -8826,37 +8804,37 @@
         ResNRMP = sqrt(ResNRMP**2.0d0+ddum**2.0d0)  
 
 ! ACTUALISE LA SOLUTION
-! B1 
+! H1 
         i = 1
-        j = EM%nbPhiB
-        EM%B(i:j) = SD%FaceDW(1,i:j)
-! B2
-        i = EM%nbPhiB + 1
-        j = 2*EM%nbPhiB
-        EM%B(i:j) = SD%FaceDW(1,i:j) 
+        j = EM%nbPhiH
+        EM%H(i:j) = SD%FaceDW(1,i:j)
+! H2
+        i = EM%nbPhiH + 1
+        j = 2*EM%nbPhiH
+        EM%H(i:j) = SD%FaceDW(1,i:j) 
   
-! B3 
-        i = 2*EM%nbPhiB + 1
-        j = 3*EM%nbPhiB
-        EM%B(i:j) = SD%FaceDW(1,i:j)   
+! H3 
+        i = 2*EM%nbPhiH + 1
+        j = 3*EM%nbPhiH
+        EM%H(i:j) = SD%FaceDW(1,i:j)   
 ! E1
         k = 1 
         l = EM%nbPhiE 
-        i = 3*EM%nbPhiB + k
-        j = 3*EM%nbPhiB + l 
+        i = 3*EM%nbPhiH + k
+        j = 3*EM%nbPhiH + l 
         EM%E(k:l) = SD%FaceDW(1,i:j)
 
 ! E2
         k = EM%nbPhiE + 1 
         l = 2*EM%nbPhiE 
-        i = 3*EM%nbPhiB + k
-        j = 3*EM%nbPhiB + l 
+        i = 3*EM%nbPhiH + k
+        j = 3*EM%nbPhiH + l 
         EM%E(k:l) = SD%FaceDW(1,i:j)
 ! E3
         k = 2*EM%nbPhiE + 1 
         l = 3*EM%nbPhiE 
-        i = 3*EM%nbPhiB + k
-        j = 3*EM%nbPhiB + l 
+        i = 3*EM%nbPhiH + k
+        j = 3*EM%nbPhiH + l 
         EM%E(k:l) = SD%FaceDW(1,i:j)
             
 !   CALCUL DES NORMES
@@ -8871,15 +8849,15 @@
 
 !   ON INSERE DANS SOL
         do i = 1, 3
-          var = 'B1' 
-          if(i==2) var = 'B2'
-          if(i==3) var = 'B3'
-          k = (i-1)*EM%nbPhiB + 1
-          l = i*EM%nbPhiB
+          var = 'H1' 
+          if(i==2) var = 'H2'
+          if(i==3) var = 'H3'
+          k = (i-1)*EM%nbPhiH + 1
+          l = i*EM%nbPhiH
 
           call putElVarCoef
      &         (
-     &          SD%ED, var, SD%elNumbr, SOL, EM%B(k:l), err
+     &          SD%ED, var, SD%elNumbr, SOL, EM%H(k:l), err
      &         ) 
         enddo
         do i = 1, 3
@@ -9864,36 +9842,36 @@
 
   ! POUR LE CHAMP MAGNETIQUE
         time = 0.1d0
-        if(getVarDOF(MP%SD%ED, 'B1', err)>0)then
-          MP%EM%nbPhiB = getNbNI(MP%EM%BNI)
+        if(getVarDOF(MP%SD%ED, 'H1', err)>0)then
+          MP%EM%nbPhiH = getNbNI(MP%EM%HNI)
 
   ! LES COEFFICIENTS 
           i = 1
-          j = MP%EM%nbPhiB
+          j = MP%EM%nbPhiH
           call getElVarCoef
      &     (
-     &     MP%SD%ED,'B1',MP%SD%elNumbr,SOL,MP%EM%B(i:j),err
+     &     MP%SD%ED,'H1',MP%SD%elNumbr,SOL,MP%EM%H(i:j),err
      &     )
 
-          i =   MP%EM%nbPhiB + 1
-          j = 2*MP%EM%nbPhiB
+          i =   MP%EM%nbPhiH + 1
+          j = 2*MP%EM%nbPhiH
           call getElVarCoef
      &     (
-     &     MP%SD%ED,'B2',MP%SD%elNumbr,SOL,MP%EM%B(i:j),err
+     &     MP%SD%ED,'H2',MP%SD%elNumbr,SOL,MP%EM%H(i:j),err
      &     )
 
-          i = 2*MP%EM%nbPhiB + 1
-          j = 3*MP%EM%nbPhiB
+          i = 2*MP%EM%nbPhiH + 1
+          j = 3*MP%EM%nbPhiH
           call getElVarCoef
      &     (
-     &     MP%SD%ED,'B3',MP%SD%elNumbr,SOL,MP%EM%B(i:j),err
+     &     MP%SD%ED,'H3',MP%SD%elNumbr,SOL,MP%EM%H(i:j),err
      &     )
 
   ! TRANSFORMATION DES INTERPOLANTS
-          call evalBkNIGrad(MP%EM%BNI, MP%SD%Bk, err)
+          call evalBkNIGrad(MP%EM%HNI, MP%SD%Bk, err)
 
   ! INTERPOLATION DE B EN TOUT POINT DE GAUSS
-          call VectInterpNI(MP%EM%BNI, MP%EM%B, MP%EM%Bk, err)
+          call VectInterpNI(MP%EM%HNI, MP%EM%H, MP%EM%Hk, err)
 
 
           do k = 1, MP%SD%nbQuad3D
@@ -9904,13 +9882,13 @@
             BSOL(3) = 0.0d0
 
             normErrB(1) = normErrB(1) + 
-     &         (MP%EM%Bk(1,k)-
+     &         (MP%EM%Hk(1,k)-
      &         BSOL(1))**2.0d0*MP%SD%weight3D(k)*MP%SD%absJac3D
             normErrB(2) = normErrB(2) + 
-     &         (MP%EM%Bk(2,k)-
+     &         (MP%EM%Hk(2,k)-
      &         BSOL(2))**2.0d0*MP%SD%weight3D(k)*MP%SD%absJac3D 
             normErrB(3) = normErrB(3) + 
-     &         (MP%EM%Bk(3,k)-
+     &         (MP%EM%Hk(3,k)-
      &      BSOL(3))**2.0d0*MP%SD%weight3D(k)*MP%SD%absJac3D
 
           enddo
@@ -10017,7 +9995,7 @@
         normErrH(1) = sqrt(normErrH(1))
         write(6,*) 'NORM SUR H   : ', normErrH(1)
       endif
-      if(getVarDOF(MP%SD%ED, 'B1', err)>0)then
+      if(getVarDOF(MP%SD%ED, 'H1', err)>0)then
         normErrB(1) = sqrt(normErrB(1)+normErrB(2)+normErrB(3))
         write(6,*) 'NORM L2 SUR B  : ', normErrB(1)
       endif
